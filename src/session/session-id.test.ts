@@ -12,11 +12,11 @@ describe('session-id', () => {
   });
 
   it('legacy 迁移候选保持 0.5.x 老算法：裸 UUID、确定性', () => {
-    const id = legacyDerivedSessionId('qqbot:app1:c2c:user1');
+    const id = legacyDerivedSessionId('buzbuzz:app1:c2c:user1');
     // 老算法产裸 UUID（无前缀），必须与 0.5.x 完全一致才能 resume 到存量会话
     expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
-    expect(legacyDerivedSessionId('qqbot:app1:c2c:user1')).toBe(id);
-    expect(legacyDerivedSessionId('qqbot:app1:c2c:user1')).not.toBe(legacyDerivedSessionId('qqbot:app1:c2c:user2'));
+    expect(legacyDerivedSessionId('buzbuzz:app1:c2c:user1')).toBe(id);
+    expect(legacyDerivedSessionId('buzbuzz:app1:c2c:user1')).not.toBe(legacyDerivedSessionId('buzbuzz:app1:c2c:user2'));
   });
 
   it('铸造 id 与 legacy 候选形态可区分（前缀差异）', () => {

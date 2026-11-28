@@ -1,5 +1,5 @@
 {
-  "name": "@tencent-connect/dsh-qqbot",
+  "name": "dsh-buzbuzz",
   "version": "0.5.5",
   "icon": "./assets/icons/qq_logo.svg",
   "description": "在 QQ 私聊和群聊里直接对话 DeepSeek Harness。 Chat with DeepSeek Harness in QQ private and group chats.",
@@ -45,11 +45,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/tencent-connect/dsh-qqbot.git"
+    "url": "https://github.com/tencent-connect/dsh-buzbuzz.git"
   },
-  "homepage": "https://github.com/tencent-connect/dsh-qqbot#readme",
+  "homepage": "https://github.com/tencent-connect/dsh-buzbuzz#readme",
   "bugs": {
-    "url": "https://github.com/tencent-connect/dsh-qqbot/issues"
+    "url": "https://github.com/tencent-connect/dsh-buzbuzz/issues"
   },
   "dsh": {
     "bundle": {

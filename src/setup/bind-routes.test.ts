@@ -254,10 +254,10 @@ describe('bind-routes', () => {
   });
 
   it('POST unbind（默认实现）：删除 patch 凭据并清除进程 env（否则 HMR 后仍读到旧凭据，状态停留 bound）', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'im-qqbot-unbind-'));
+    const dir = mkdtempSync(join(tmpdir(), 'im-buzbuzz-unbind-'));
     const patchPath = join(dir, 'cordis.patch.yml');
     writeFileSync(patchPath, [
-      '- id: im-qqbot',
+      '- id: im-buzbuzz',
       '  config:',
       '    appId: "102120114"',
       '    appSecret: "s3cr3t"',
@@ -266,10 +266,10 @@ describe('bind-routes', () => {
     ].join('\n'), 'utf8');
     profileDirState.dir = dir;
     // 扫码绑定成功时会写入进程 env：模拟该残留
-    const savedAppId = process.env.QQBOT_APPID;
-    const savedSecret = process.env.QQBOT_SECRET;
-    process.env.QQBOT_APPID = '102120114';
-    process.env.QQBOT_SECRET = 's3cr3t';
+    const savedAppId = process.env.BUZBUZZ_APPID;
+    const savedSecret = process.env.BUZBUZZ_SECRET;
+    process.env.BUZBUZZ_APPID = '102120114';
+    process.env.BUZBUZZ_SECRET = 's3cr3t';
 
     try {
       const { routes } = createHarness({ boundAppId: () => '102120114' });
@@ -279,8 +279,8 @@ describe('bind-routes', () => {
       expect(res.statusCode).toBe(200);
       expect(json(res)).toMatchObject({ ok: true });
       // 进程 env 凭据被清除（HMR 重载后新 fiber 不再回退读到旧凭据）
-      expect(process.env.QQBOT_APPID).toBeUndefined();
-      expect(process.env.QQBOT_SECRET).toBeUndefined();
+      expect(process.env.BUZBUZZ_APPID).toBeUndefined();
+      expect(process.env.BUZBUZZ_SECRET).toBeUndefined();
       // patch 中的凭据被删除、其余配置保留
       const content = readFileSync(patchPath, 'utf8');
       expect(content).not.toContain('appId');
@@ -288,20 +288,20 @@ describe('bind-routes', () => {
       expect(content).toContain('requireMention: true');
     } finally {
       profileDirState.dir = undefined;
-      if (savedAppId === undefined) delete process.env.QQBOT_APPID;
-      else process.env.QQBOT_APPID = savedAppId;
-      if (savedSecret === undefined) delete process.env.QQBOT_SECRET;
-      else process.env.QQBOT_SECRET = savedSecret;
+      if (savedAppId === undefined) delete process.env.BUZBUZZ_APPID;
+      else process.env.BUZBUZZ_APPID = savedAppId;
+      if (savedSecret === undefined) delete process.env.BUZBUZZ_SECRET;
+      else process.env.BUZBUZZ_SECRET = savedSecret;
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
   it('POST unbind（幂等重入）：patch 已无凭据时仍写回文件（触发宿主 HMR，bound fiber 才会卸载）', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'im-qqbot-unbind-idem-'));
+    const dir = mkdtempSync(join(tmpdir(), 'im-buzbuzz-unbind-idem-'));
     const patchPath = join(dir, 'cordis.patch.yml');
     // 凭据已被上一次解绑删除，但 fiber 未重载（无 HMR）的场景
     writeFileSync(patchPath, [
-      '- id: im-qqbot',
+      '- id: im-buzbuzz',
       '  config:',
       '    requireMention: true',
       '',

@@ -1,7 +1,7 @@
 /**
  * SessionManager — 管理 QQ peer → dsh Agent 的映射和生命周期
  *
- * sessionKey 格式: `qqbot:${appId}:${kind}:${peerId}`
+ * sessionKey 格式: `buzbuzz:${appId}:${kind}:${peerId}`
  *   - c2c:   peerId = senderId (用户 openid)
  *   - group: peerId = groupOpenid
  *
@@ -446,7 +446,7 @@ export class SessionManager {
   // ── Session 生命周期管理 ──
 
   private sessionKey(scope: ChatScope, peerId: string): string {
-    return `qqbot:${this.config.appId}:${scope}:${peerId}`;
+    return `buzbuzz:${this.config.appId}:${scope}:${peerId}`;
   }
 
   /** prefs 命中沿用；miss 返回 0.5.x 派生候选，由 getOrCreate 按 resume 结果迁移或铸造 */
@@ -476,7 +476,7 @@ export class SessionManager {
       };
     } catch (err) {
       this.logger.warn(
-        `im-qqbot: preset ${presetId ?? '(default)'} unavailable: ${err instanceof Error ? err.message : String(err)} — using host composition`,
+        `im-buzbuzz: preset ${presetId ?? '(default)'} unavailable: ${err instanceof Error ? err.message : String(err)} — using host composition`,
       );
       return {};
     }
@@ -671,7 +671,7 @@ export class SessionManager {
     this.logger.info(`session removed: key=${key}`);
   }
 
-  /** Agent 工作目录：显式配置优先，缺省独立目录 ~/.dsh-qqbot/workspace（不随宿主进程 cwd） */
+  /** Agent 工作目录：显式配置优先，缺省独立目录 ~/.dsh-buzbuzz/workspace（不随宿主进程 cwd） */
   private workspaceCache: string | undefined;
   private workspaceDir(): string {
     if (this.workspaceCache) return this.workspaceCache;

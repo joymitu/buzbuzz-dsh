@@ -14,7 +14,7 @@ export function helpCommand(
 ): CategorizedCommand {
   return {
     name: 'bot-help',
-    category: 'qqbot',
+    category: 'buzbuzz',
     scope: 'all',
     description: '查看所有指令',
     handler: async (cmdCtx) => {
@@ -30,7 +30,7 @@ export function helpCommand(
         for (const cmd of cmds) {
           const name = Array.isArray(cmd.name) ? cmd.name[0] : cmd.name;
           const scopeTag = cmd.scope === 'c2c' ? ' 💬私聊' : cmd.scope === 'group' ? ' 👥群聊' : '';
-          out.push(`<qqbot-cmd-input text="/${name}" show="/${name}"/>${scopeTag} ${cmd.description ?? ''}`);
+          out.push(`<buzbuzz-cmd-input text="/${name}" show="/${name}"/>${scopeTag} ${cmd.description ?? ''}`);
         }
         return out;
       };
@@ -44,7 +44,7 @@ export function helpCommand(
         lines.push('**插件内置指令**', '', ...render(qqbotCmds), '');
       }
 
-      lines.push('', `> dsh-qqbot v${PLUGIN_VERSION}`);
+      lines.push('', `> dsh-buzbuzz v${PLUGIN_VERSION}`);
       await sendMarkdownChunked(cmdCtx, lines.join('\n'), config.textChunkLimit);
       return { kind: 'noop' as const };
     },

@@ -1,5 +1,5 @@
 /**
- * 端内绑定页路由 — /qqbot/im-qqbot/bind
+ * 端内绑定页路由 — /buzbuzz/im-buzbuzz/bind
  *
  * 注册在 dsh-host-webserver（ctx.webServer）的具名路由：
  * - Web 模式：页面同源直接访问
@@ -180,7 +180,7 @@ export function registerBindRoutes(
       handler: (req, res) => handleConfig(req, res, options),
     }),
   ];
-  logger.info(`im-qqbot: 端内绑定页已就绪: ${BIND_STATE_PATH}`);
+  logger.info(`im-buzbuzz: 端内绑定页已就绪: ${BIND_STATE_PATH}`);
   return () => { for (const dispose of disposers) dispose(); };
 }
 
@@ -330,8 +330,8 @@ function handleUnbind(req: IncomingMessage, res: ServerResponse, options: BindRo
           // 清除进程内凭据：扫码绑定成功时会写入 env（供热更新后的下次
           // apply 兜底读取）；不清则 HMR 重载后新 fiber 仍从 env 读到
           // 凭据，解绑不生效（状态一直停留在 bound）
-          delete process.env.QQBOT_APPID;
-          delete process.env.QQBOT_SECRET;
+          delete process.env.BUZBUZZ_APPID;
+          delete process.env.BUZBUZZ_SECRET;
         }
         return removed
           ? { persisted: true }

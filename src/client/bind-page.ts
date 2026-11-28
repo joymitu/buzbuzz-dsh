@@ -1,7 +1,7 @@
 /**
  * 端内绑定面板 — 扫码 / 手动填写 / 已绑定编辑
  *
- * 宿主插件注册 /qqbot/im-qqbot/bind 路由（待绑定与已绑定 fiber 均常驻）：
+ * 宿主插件注册 /buzbuzz/im-buzbuzz/bind 路由（待绑定与已绑定 fiber 均常驻）：
  * - 未绑定：waiting（二维码）/ starting / saving / failed 相位 + manual 提交
  * - 已绑定：bound 相位（回显脱敏 appId，secret 不回传）+ manual 更换 + 解绑
  * 扫码成功或手动保存均写入 profile patch 并经 HMR 重载生效。
@@ -28,7 +28,7 @@ const ACTIVE_POLL_MS = 2000;
 const RETRY_POLL_MS = 3000;
 
 /** 样式注入标记（幂等） */
-const STYLE_ID = 'im-qqbot-bind-panel-styles';
+const STYLE_ID = 'im-buzbuzz-bind-panel-styles';
 
 /**
  * 注入面板样式（全局一次，幂等）。交互态（hover/active/focus）无法用 inline
@@ -118,7 +118,7 @@ export function installPanelStyles(): void {
 .imqb-status { display: flex; flex-direction: column; text-align: left; font-size: 14px; }
 .imqb-status-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
 .imqb-status-icon { font-size: 24px; line-height: 1; flex: none; }
-.imqb-qqicon {
+.imbb-icon {
   flex: none; display: block; border-radius: 8px; /* 透明底，QQ 蓝徽标在明暗主题下均清晰 */
 }
 .imqb-status-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
@@ -338,7 +338,7 @@ export const QQ_BOT_LOGO_PATH =
 function QqBotIcon({ size = 28 }: { size?: number }): ReactNode {
   return createElement('svg', {
     width: size, height: size, viewBox: '0 0 24 24', fill: 'none',
-    'aria-hidden': true, className: 'imqb-qqicon',
+    'aria-hidden': true, className: 'imbb-icon',
   },
     createElement('path', { d: QQ_BOT_LOGO_PATH, fill: '#0085FF' }),
   );

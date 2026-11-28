@@ -27,7 +27,7 @@ const { legacyDerivedSessionId } = await import('./session-id.ts');
 
 const APP_ID = 'app1';
 const PEER = 'user1';
-const KEY = `qqbot:${APP_ID}:c2c:${PEER}`;
+const KEY = `buzbuzz:${APP_ID}:c2c:${PEER}`;
 const LEGACY_ID = legacyDerivedSessionId(KEY);
 const MINTED = /^session-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const REPLY: ReplyTarget = { scope: 'c2c', targetId: PEER, msgId: 'm1' };
@@ -159,7 +159,7 @@ function createdIds(registry: { create: { mock: { calls: Array<[{ sessionId: str
 }
 
 beforeEach(() => {
-  env.home = mkdtempSync(join(tmpdir(), 'im-qqbot-session-'));
+  env.home = mkdtempSync(join(tmpdir(), 'im-buzbuzz-session-'));
   mkdirSync(join(env.home, 'workspace'), { recursive: true });
 });
 

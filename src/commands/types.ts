@@ -15,7 +15,7 @@ export interface CommandDeps {
 }
 
 /** 命令分类：agent = 底层 agent 通用能力，qqbot = 插件特有 */
-export type CommandCategory = 'agent' | 'qqbot';
+export type CommandCategory = 'agent' | 'buzbuzz';
 
 /** 带分类的斜杠命令（category 供 help 分组展示，SDK 忽略未知字段） */
 export interface CategorizedCommand extends SlashCommand {

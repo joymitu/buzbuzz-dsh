@@ -11,7 +11,7 @@ import { getScopePeer, PLUGIN_VERSION, sendMarkdownChunked } from '../shared/ind
 export function pingCommand(): CategorizedCommand {
   return {
     name: 'bot-ping',
-    category: 'qqbot',
+    category: 'buzbuzz',
     scope: 'all',
     description: '测试当前 dsh 与 QQ 连接的网络延迟',
     usage: [
@@ -44,13 +44,13 @@ export function pingCommand(): CategorizedCommand {
 export function versionCommand({ manager }: CommandDeps): CategorizedCommand {
   return {
     name: 'bot-version',
-    category: 'qqbot',
+    category: 'buzbuzz',
     scope: 'all',
     description: '查看版本信息',
     handler: () => {
       const current = manager.getEffectiveModel('c2c', '');
       const modelInfo = current ? `${current.provider}/${current.model}` : '宿主默认';
-      return `dsh-qqbot v${PLUGIN_VERSION} | model: ${modelInfo}`;
+      return `dsh-buzbuzz v${PLUGIN_VERSION} | model: ${modelInfo}`;
     },
   };
 }
@@ -64,7 +64,7 @@ export function versionCommand({ manager }: CommandDeps): CategorizedCommand {
 export function meCommand({ config }: CommandDeps): CategorizedCommand {
   return {
     name: 'bot-me',
-    category: 'qqbot',
+    category: 'buzbuzz',
     scope: 'all',
     description: '查看你的 OpenID',
     handler: async (cmdCtx) => {

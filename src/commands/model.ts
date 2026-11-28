@@ -40,7 +40,7 @@ export function modelCommand({ manager, config, logger }: CommandDeps): Categori
           for (const m of models) {
             const modelPath = `${m.provider}/${m.id}`;
             const displayName = m.name ? `${m.name}` : modelPath;
-            lines.push(`<qqbot-cmd-input text="/model ${modelPath}" show="/model ${displayName}"/>`);
+            lines.push(`<buzbuzz-cmd-input text="/model ${modelPath}" show="/model ${displayName}"/>`);
           }
         }
 

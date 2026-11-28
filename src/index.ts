@@ -1,5 +1,5 @@
 /**
- * dsh-im-qqbot — QQ Bot IM channel plugin for deepseek-harness
+ * dsh-buzbuzz — QQ Bot IM channel plugin for deepseek-harness
  *
  * Cordis 插件入口。将 QQ 消息平台作为 dsh 的前端协议驱动。
  * 网关组装（中间件编排 + 事件 + 出站 + 生命周期）见 src/gateway/；
@@ -14,7 +14,7 @@ import { ensureCredentials, persistCredentialsToProfile, registerBoundCredential
 import type { Logger } from './types.ts';
 
 // ── Cordis 插件元数据 ──
-export const name = 'im-qqbot';
+export const name = 'im-buzbuzz';
 export const inject = ['agents'];
 export const Config = ConfigSchema;
 
@@ -25,8 +25,8 @@ export async function apply(ctx: Context, config: ImQQBotConfig): Promise<void> 
   const agents = (ctx as unknown as Record<string, unknown>).agents as DshAgentRegistry;
   const logger: Logger = ((ctx as unknown as Record<string, unknown>).logger as Logger) ?? console;
 
-  let appId = resolveEnv(config.appId, 'QQBOT_APPID');
-  let appSecret = resolveEnv(config.appSecret, 'QQBOT_SECRET');
+  let appId = resolveEnv(config.appId, 'BUZBUZZ_APPID');
+  let appSecret = resolveEnv(config.appSecret, 'BUZBUZZ_SECRET');
 
   // ── 凭据缺失时唤起扫码绑定 ──
   if (!appId || !appSecret) {

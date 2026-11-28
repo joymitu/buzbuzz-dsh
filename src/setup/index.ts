@@ -54,7 +54,7 @@ export async function ensureCredentials(
   options: EnsureCredentialsOptions,
 ): Promise<SetupCredentials | null> {
   const logger = options.logger;
-  const source = options.source ?? 'dsh-qqbot';
+  const source = options.source ?? 'dsh-buzbuzz';
 
   // 单例接管：HMR 双 fiber 窗口下，新实例终止旧实例的轮询
   const service = new BindingService({ source, logger });
@@ -67,15 +67,15 @@ export async function ensureCredentials(
   (ctx as unknown as { effect(fn: () => () => void, name?: string): void }).effect(() => () => {
     service.dispose();
     if (activeService === service) activeService = null;
-  }, 'im-qqbot.binding');
+  }, 'im-buzbuzz.binding');
 
   // 呈现策略：
   // - 终端通道（CLI / dsh web 运营者）；Desktop 无可见终端，跳过
-  // - 浏览器降级通道（QQBOT_BIND_OPEN_BROWSER=1 显式启用）
+  // - 浏览器降级通道（BUZBUZZ_BIND_OPEN_BROWSER=1 显式启用）
   if (!isDesktopHost()) {
     service.attach(createTerminalPresenter());
   }
-  if (process.env.QQBOT_BIND_OPEN_BROWSER === '1') {
+  if (process.env.BUZBUZZ_BIND_OPEN_BROWSER === '1') {
     service.attach(createBrowserPresenter(logger));
   }
 
@@ -99,7 +99,7 @@ export async function ensureCredentials(
     // 回调作用域（服务卸载/替换、插件卸载）连带注销路由
     (scoped as unknown as { effect(fn: () => () => void, name?: string): void }).effect(() => {
       return disposeRoutes;
-    }, 'im-qqbot.bind-routes');
+    }, 'im-buzbuzz.bind-routes');
   });
 
   return service.start();
@@ -124,7 +124,7 @@ export function registerBoundCredentialRoutes(ctx: Context, logger: Logger, appI
     });
     (scoped as unknown as { effect(fn: () => () => void, name?: string): void }).effect(() => {
       return disposeRoutes;
-    }, 'im-qqbot.bind-routes');
+    }, 'im-buzbuzz.bind-routes');
   });
 }
 

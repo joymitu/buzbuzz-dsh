@@ -8,7 +8,7 @@ import { getScopePeer, formatRelativeTime } from '../shared/index.ts';
 export function statusCommand({ manager }: CommandDeps): CategorizedCommand {
   return {
     name: 'bot-status',
-    category: 'qqbot',
+    category: 'buzbuzz',
     scope: 'all',
     description: '查看当前会话状态',
     handler: (cmdCtx) => {

@@ -1,9 +1,9 @@
 # 本地开发用 patch overlay（绝对路径加载源码，无需构建、无需预装插件）
 #
 # 用法：
-#   export QQBOT_APPID="你的AppID" QQBOT_SECRET="你的AppSecret"
+#   export BUZBUZZ_APPID="你的AppID" BUZBUZZ_SECRET="你的AppSecret"
 #   cd /path/to/deepseek-harness
-#   pnpm dsh web --patch /path/to/dsh-qqbot/cordis.dev.yml
+#   pnpm dsh web --patch /path/to/dsh-buzbuzz/cordis.dev.yml
 #
 
 # 挂载 logger-console 插件，开启 debug 日志（insert 才能新增条目）
@@ -18,13 +18,13 @@
 
 
 # 若 profile 已装插件，先禁用 bundle 层插入的那一行（未装则此行被跳过）
-- id: im-qqbot
+- id: im-buzbuzz
   disabled: true
 
 # 源码版本用唯一 id，避免与 bundle 层同 id 冲突
 - insert:
-    - id: im-qqbot-dev
-      name: '/path/to/dsh-qqbot/src/index.ts'
+    - id: im-buzbuzz-dev
+      name: '/path/to/dsh-buzbuzz/src/index.ts'
       config:
         appId: __FROM_ENV__
         appSecret: __FROM_ENV__
