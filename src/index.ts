@@ -1,16 +1,26 @@
 /**
- * dsh-buzbuzz — QQ Bot IM channel plugin for deepseek-harness
+ * dsh-buzbuzz — 在 BuzBuzz 私聊和群聊里养你的 DeepSeek Harness 机器人
  *
- * Cordis 插件入口。将 QQ 消息平台作为 dsh 的前端协议驱动。
- * 网关组装（中间件编排 + 事件 + 出站 + 生命周期）见 src/gateway/；
- * 凭据绑定编排（扫码状态机 + 端内绑定页路由）见 src/setup/。
+ * 基于 tencent-connect/dsh-qqbot 0.5.5（MIT）改：BuzBuzz 的机器人接口照 QQ 机器人接口格式做，
+ * 所以连接、收发、会话管理沿用原插件；绑定、凭据存放、设置页是 BuzBuzz 自己的（src/buzbuzz/）。
+ *
+ * - 凭据、设置存在 ~/.dsh-buzbuzz/（不写 cordis.patch.yml，拿到凭据、改设置都不重载插件）
+ * - 每次连接跑在一个子插件里，换机器人 / 断开时单独关掉它
  */
 import type { Context } from '@deepseek-ai/cordis';
 import { ConfigSchema, type ImQQBotConfig } from './config.ts';
 import { bootstrapGateway } from './gateway/index.ts';
 import type { DshAgentRegistry } from './session/index.ts';
-import { getProfileDir, resolveEnv } from './shared/index.ts';
-import { ensureCredentials, persistCredentialsToProfile, registerBoundCredentialRoutes } from './setup/index.ts';
+import { PLUGIN_HOME, buildUserAgent, resolveEnv } from './shared/index.ts';
+import { BindClient } from './buzbuzz/bind-client.ts';
+import { PluginController, type StartGateway } from './buzbuzz/controller.ts';
+import { createImplicitMention } from './buzbuzz/proactive.ts';
+import { registerRoutes, type WebServerLike } from './buzbuzz/routes.ts';
+import { bindApiBase, botApiBase } from './buzbuzz/site.ts';
+import { PluginStore, scopePrompt } from './buzbuzz/store.ts';
+import { createVerifier } from './buzbuzz/verify.ts';
+import { clickableLink, isDesktopHost } from './setup/presenters.ts';
+import { renderQrSvgDataUrl } from './setup/qr-svg.ts';
 import type { Logger } from './types.ts';
 
 // ── Cordis 插件元数据 ──
@@ -20,63 +30,93 @@ export const Config = ConfigSchema;
 
 export type { ImQQBotConfig } from './config.ts';
 
-// ── 插件主体 ──
-export async function apply(ctx: Context, config: ImQQBotConfig): Promise<void> {
+type ScopedCtx = Context & {
+  effect(fn: () => (() => unknown) | void, name?: string): void;
+  inject(deps: readonly string[], callback: (scoped: Context) => void): unknown;
+  plugin(plugin: { name: string; inject?: string[]; apply: (ctx: Context) => unknown }): { dispose(): unknown };
+};
+
+export function apply(ctx: Context, config: ImQQBotConfig): void {
+  const c = ctx as ScopedCtx;
   const agents = (ctx as unknown as Record<string, unknown>).agents as DshAgentRegistry;
   const logger: Logger = ((ctx as unknown as Record<string, unknown>).logger as Logger) ?? console;
+  const userAgent = buildUserAgent();
+  const store = new PluginStore(PLUGIN_HOME);
 
-  let appId = resolveEnv(config.appId, 'BUZBUZZ_APPID');
-  let appSecret = resolveEnv(config.appSecret, 'BUZBUZZ_SECRET');
-
-  // ── 凭据缺失时唤起扫码绑定 ──
-  if (!appId || !appSecret) {
-    logger.info('凭据未配置，启动扫码绑定...');
-
-    // 关键：不 await 扫码结果。boot 会等 Loader 树稳定（loader.await()），
-    // 无限期等待用户扫码会阻塞 Host ready——Desktop 界面无法进入、
-    // Web 的 URL 延迟输出。绑定编排（路由/呈现/生命周期）在
-    // ensureCredentials 的同步阶段即完成，凭据就绪后由异步链接管。
-    void ensureCredentials(ctx, { logger, config: { ...config } })
-      .then((credentials): void => {
-        if (!credentials) {
-          // null 包括：扫码取消、手动提交（已另行持久化）、流程失败
-          logger.info('扫码绑定流程结束（未获取凭据或已手动配置）');
-          return;
-        }
-
-        // 持久化到 profile：成功则等待热更新重载，失败则用凭据直接启动。
-        // 注意：不写入 process.env——resolveEnv 的 env 回退属于用户显式
-        // export 的配置语义，运行时写入会与解绑清理不对齐（解绑后 HMR
-        // 重载的新 fiber 仍从 env 读到旧凭据，状态停留 bound）
-        const persisted = persistCredentialsToProfile(credentials, getProfileDir() ?? undefined, logger);
-        if (persisted) {
-          // 写入 cordis.patch.yml 会触发 dsh 热更新，自动重新加载本插件。
-          logger.info('配置已保存，等待热更新重新加载...');
-          return;
-        }
-        logger.warn('凭据未能持久化，本次进程将使用环境变量凭据启动（重启后需重新绑定）');
-        // 本 fiber 已激活（ctx 有效），直接以凭据启动网关
-        void bootstrapGateway(ctx, agents, {
-          ...config,
-          appId: credentials.appId,
-          appSecret: credentials.appSecret,
-        }, logger).catch((err: unknown) => {
-          logger.error(`网关启动失败: ${err instanceof Error ? err.message : String(err)}`);
-        });
-      })
-      .catch((err: unknown) => {
-        // 全兜：unhandled rejection 会被宿主 fail-loud 判致命
-        logger.error(`扫码绑定流程异常: ${err instanceof Error ? err.message : String(err)}`);
-      });
-
-    // apply 立即完成，插件 fiber 进入 ACTIVE，Host ready 不再被阻塞
-    return;
+  // 兼容：环境变量 / profile 配置里写了编号密钥（开发、手动接入），先存进自己的文件
+  const envAppId = resolveEnv(config.appId, 'BUZBUZZ_APPID');
+  const envSecret = resolveEnv(config.appSecret, 'BUZBUZZ_SECRET');
+  if (envAppId && envSecret && store.readCredentials()?.appId !== envAppId) {
+    store.writeCredentials({ appId: envAppId, appSecret: envSecret });
   }
 
-  // 已绑定：注册常驻路由（状态回显 + 手动编辑/更换凭据 + 配置编辑）
-  registerBoundCredentialRoutes(ctx, logger, appId, { ...config });
+  let controller: PluginController | null = null;
+  const botName = (): string | null => {
+    const st = controller?.getState();
+    return st && st.phase !== 'binding' ? st.bot?.name ?? null : null;
+  };
 
-  const resolvedConfig: ImQQBotConfig = { ...config, appId, appSecret };
+  const runtime: NonNullable<ImQQBotConfig['runtime']> = {
+    scopePrompt: (scope) => scopePrompt(store.readSettings(), scope),
+    isImplicitMention: createImplicitMention({
+      groupMode: () => store.readSettings().groupMode,
+      botName,
+    }),
+  };
 
-  await bootstrapGateway(ctx, agents, resolvedConfig, logger);
+  const startGateway: StartGateway = (creds, hooks) => {
+    const gatewayConfig: ImQQBotConfig = {
+      ...config,
+      appId: creds.appId,
+      appSecret: creds.appSecret,
+      // BuzBuzz 服务端只让创建者私聊、只让创建者拉进群，插件这边不再设白名单
+      access: { c2cMode: 'open', c2cAllow: [], groupMode: 'open', groupAllow: [] },
+      requireMention: true,
+      streaming: true,
+      showToolResults: false,
+      runtime,
+    };
+    const fiber = c.plugin({
+      name: 'im-buzbuzz-gateway',
+      inject: ['agents'],
+      apply: async (sub: Context) => {
+        try {
+          await bootstrapGateway(sub, agents, gatewayConfig, logger, hooks);
+        } catch (err) {
+          hooks.onStartFailed?.(err instanceof Error ? err.message : String(err));
+        }
+      },
+    });
+    return () => fiber.dispose() as Promise<void> | void;
+  };
+
+  controller = new PluginController({
+    store,
+    bindClient: new BindClient({ base: bindApiBase(), userAgent }),
+    startGateway,
+    verifyCredentials: createVerifier(botApiBase(), userAgent),
+    logger,
+    renderQr: renderQrSvgDataUrl,
+    onQrForTerminal: isDesktopHost()
+      ? undefined
+      : (url) => {
+        console.log('[BuzBuzz] 在浏览器里打开下面的链接（或用已登录 BuzBuzz 的手机扫 DSH 里的二维码），选好机器人就会自动连接：');
+        console.log(`  ${clickableLink(url)}\n`);
+      },
+  });
+  const ctl = controller;
+
+  // 设置页接口：webServer 可选注入（纯 CLI 没有就跳过）
+  c.inject(['webServer'], (scoped) => {
+    const webServer = (scoped as unknown as { webServer?: unknown }).webServer as WebServerLike | undefined;
+    if (webServer === undefined || typeof webServer.register !== 'function') return;
+    const dispose = registerRoutes(webServer, ctl, store);
+    (scoped as ScopedCtx).effect(() => dispose, 'im-buzbuzz.routes');
+  });
+
+  // 生命周期：插件卸载时停掉绑定轮询和连接
+  c.effect(() => {
+    ctl.start();
+    return () => ctl.dispose();
+  }, 'im-buzbuzz.controller');
 }

@@ -72,6 +72,8 @@ export function setupMiddlewares(
   // 5. 群聊 @bot 门控
   bot.use(mentionGate({
     requireMentionInGroup: config.requireMention,
+    // 「也可以主动说话」：没被 @ 时由规则决定要不要也回（src/buzbuzz/proactive.ts）
+    ...(config.runtime?.isImplicitMention ? { isImplicitMention: config.runtime.isImplicitMention } : {}),
   }));
 
   // 6. 内容清洗（去 @marker、表情标签、多余空白）

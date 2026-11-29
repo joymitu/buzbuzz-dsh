@@ -6,7 +6,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis';
 import { QQBot } from '@tencent-connect/qqbot-nodejs';
-import type { GatewayDisconnect, InteractionEvent, MiddlewareContext } from '@tencent-connect/qqbot-nodejs';
+import type { GatewayDisconnect, InteractionEvent, MiddlewareContext, RawEventContext } from '@tencent-connect/qqbot-nodejs';
 import { SessionManager, type DshAgentRegistry } from '../session/index.ts';
 import { handleInbound, createOutboundHandler } from '../transport/index.ts';
 import { parseStreamFrame } from '../transport/events.ts';
@@ -26,6 +26,9 @@ import { startMediaCleanup } from '../media/media-cleaner.ts';
 import { ensureVisionInputModal, registerDescribeImageTool } from '../media/vision-tool.ts';
 import { registerSendFileTool, type MediaSenderLike } from '../media/send-file-tool.ts';
 import { DeliverablesDeliverer } from '../transport/deliverables.ts';
+import { botApiBase } from '../buzbuzz/site.ts';
+import { parseBotProfile } from '../buzbuzz/profile.ts';
+import type { GatewayHooks } from '../buzbuzz/controller.ts';
 
 /**
  * interaction 统一分发器：按 button_data 的顶层 `t` 判别字段，路由到对应
@@ -47,6 +50,7 @@ export async function bootstrapGateway(
   agents: DshAgentRegistry,
   config: ImQQBotConfig,
   logger: Logger,
+  hooks?: GatewayHooks,
 ): Promise<void> {
   const manager = new SessionManager(ctx, agents, config, logger);
 
@@ -56,8 +60,9 @@ export async function bootstrapGateway(
     appId: config.appId,
     appSecret: config.appSecret,
     transport: 'websocket',
-    baseUrl: process.env.BUZBUZZ_BASE_URL?.replace(/\/+$/, '') || 'https://api.bot.qq.com',
-    tokenBaseUrl: process.env.BUZBUZZ_TOKEN_BASE_URL?.replace(/\/+$/, '') || 'https://api.bot.qq.com',
+    // BuzBuzz 的机器人接口照 QQ 格式，挂在站点的 /bot-api 下（BUZBUZZ_SITE_URL 可覆盖）
+    baseUrl: botApiBase(),
+    tokenBaseUrl: botApiBase(),
     userAgent,
     logger,
   } as ConstructorParameters<typeof QQBot>[0]);
@@ -88,7 +93,9 @@ export async function bootstrapGateway(
 
   // 发送适配器：将 QQBot 实例适配为 QQBotSender（openStream 参数形态不同）。
   // sendMarkdown 统一做被动回复限额管控：同一 msgId 超限/过期时降级主动推送。
-  const replyLimiter = new ReplyLimiter({ limit: 4 });
+  // QQ 规定一条消息最多被动回复 4 次、超了改发主动消息；BuzBuzz 没有这条限制，
+  // 而且不带 msg_id 的群消息会被算成「主动发言」（每频道每小时 5 句），所以这里放开，回复一律带原消息编号。
+  const replyLimiter = new ReplyLimiter({ limit: Number.MAX_SAFE_INTEGER, ttlMs: 7 * 24 * 3600_000 });
   const sender: QQBotSender = {
     sendMarkdown: (target, content, opts) => sendResolvedMarkdown(bot, resolveReplyTarget(target, replyLimiter, true), content, opts),
     openStream: (target) => bot.openStream({
@@ -164,13 +171,22 @@ export async function bootstrapGateway(
       } else {
         logger.error(`Bot disconnected permanently (${detail}), giving up`);
       }
+      hooks?.onDisconnected(event.code, event.reason ?? '', event.willReconnect);
     });
   } catch (err) {
     logger.warn(`qqbot-nodejs SDK 不支持 disconnected 事件（请升级 @tencent-connect/qqbot-nodejs 至 1.0.5+）: ${err instanceof Error ? err.message : String(err)}`);
   }
 
-  bot.on('ready', () => {
-    console.log(`[im-buzbuzz] Bot ready! appId=${config.appId}`);
+  bot.on('ready', (data: unknown) => {
+    logger.info(`[im-buzbuzz] 已连接 BuzBuzz，appId=${config.appId}`);
+    hooks?.onReady(parseBotProfile((data as { bot_profile?: unknown } | null)?.bot_profile));
+  });
+
+  // BuzBuzz 加的事件：在 BuzBuzz 改了机器人名字 / 头像 / 简介
+  bot.on('rawEvent', (rCtx: RawEventContext) => {
+    if (rCtx.eventType !== 'BOT_PROFILE_UPDATE') return;
+    const profile = parseBotProfile(rCtx.data);
+    if (profile) hooks?.onProfileUpdate(profile);
   });
 
   // ── 富媒体过期清理 ──
@@ -190,7 +206,9 @@ export async function bootstrapGateway(
     .effect(() => {
       logger.info(`Starting bot (appId=${config.appId})`);
       bot.start().catch((err: unknown) => {
-        logger.error(`Bot start failed: ${err instanceof Error ? err.message : String(err)}`);
+        const message = err instanceof Error ? err.message : String(err);
+        logger.error(`Bot start failed: ${message}`);
+        hooks?.onStartFailed?.(message);
       });
 
       return async () => {

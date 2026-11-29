@@ -1,0 +1,63 @@
+/**
+ * 设置页 ↔ 宿主的共享协议（纯类型 + 纯常量，零 node 依赖）
+ *
+ * 宿主（src/buzbuzz/routes.ts）与浏览器（src/client/）各自 import，
+ * 客户端 tsdown 构建会把本文件内联进 bundle。
+ */
+
+export const ROUTE_BASE = '/buzbuzz/im-buzbuzz';
+export const STATE_PATH = `${ROUTE_BASE}/state`;
+export const ACTION_PATH = `${ROUTE_BASE}/action`;
+export const SETTINGS_PATH = `${ROUTE_BASE}/settings`;
+
+/** 机器人资料（BuzBuzz 下发，插件里不能改） */
+export interface BotProfile {
+  name: string;
+  avatarUrl: string | null;
+  bio?: string | null;
+  /** 创建者在 BuzBuzz 的名字（「已连接到 BuzBuzz · 创建者：xx」） */
+  ownerName?: string | null;
+}
+
+/** 断开后不再自动重连的原因 */
+export type StopReason = 'replaced' | 'banned' | 'deleted' | 'auth' | 'failed';
+
+/** 插件状态（设置页每秒拉一次） */
+export type PluginState =
+  /** 未绑定：直接显示二维码；qr 为 null 表示正在取码 */
+  | { phase: 'binding'; qr: { url: string; svg?: string; expiresAt: number } | null; error?: string }
+  /** 拿到凭据、正在连（含断线重连中） */
+  | { phase: 'connecting'; appId: string; bot: BotProfile | null; since: number; reconnecting: boolean }
+  | { phase: 'connected'; appId: string; bot: BotProfile | null }
+  /** 被顶掉 / 封禁 / 删除 / 凭据失效 / 连不上：不再自动重连 */
+  | { phase: 'stopped'; appId: string; bot: BotProfile | null; reason: StopReason; message: string };
+
+export type GroupMode = 'mention' | 'proactive';
+
+/** 设置页能改的两块 */
+export interface PluginSettings {
+  /** 人设：私聊、群聊都用 */
+  persona: string;
+  /** 群聊里另外补充（选填） */
+  groupExtra: string;
+  /** 在群聊里：只回复 @ 它 / 也可以主动说话 */
+  groupMode: GroupMode;
+}
+
+export const DEFAULT_SETTINGS: PluginSettings = { persona: '', groupExtra: '', groupMode: 'mention' };
+
+export const PERSONA_MAX = 4000;
+export const GROUP_EXTRA_MAX = 2000;
+
+/** 设置页能发的动作 */
+export type PluginAction =
+  | { action: 'refresh' }
+  | { action: 'manual'; appId: string; appSecret: string }
+  | { action: 'disconnect' }
+  | { action: 'change' }
+  | { action: 'retry' };
+
+export interface ActionResponse {
+  ok: boolean;
+  error?: string;
+}

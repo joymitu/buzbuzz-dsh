@@ -163,12 +163,14 @@ export class SessionManager {
       const record = this.findByAgent(context.agent);
       if (!record) return assembled;
 
-      const prompt = record.scope === 'group' ? this.config.groupPrompt : this.config.directPrompt;
+      const scope = record.scope === 'group' ? 'group' : 'c2c';
+      const prompt = this.config.runtime?.scopePrompt?.(scope)
+        ?? (record.scope === 'group' ? this.config.groupPrompt : this.config.directPrompt);
       if (!prompt) return assembled;
 
       return {
         ...assembled,
-        sections: [...(assembled.sections ?? []), { name: 'qqbot:scope-prompt', order: 90, text: prompt }],
+        sections: [...(assembled.sections ?? []), { name: 'buzbuzz:persona', order: 90, text: prompt }],
       };
     };
 

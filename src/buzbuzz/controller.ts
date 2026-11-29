@@ -1,0 +1,266 @@
+/**
+ * 插件状态机：未绑定（显示二维码）→ 连接中 → 已连接；被顶掉 / 封禁 / 删除 / 凭据失效时停下不再重连。
+ *
+ * 连接本身（QQ 格式的 SDK + 收发）由调用方注入的 startGateway 负责，跑在一个可以单独
+ * dispose 的子插件里，所以换机器人、断开都不需要 DSH 重载插件。
+ */
+import type { BotProfile, PluginAction, PluginState, StopReason, ActionResponse } from '../shared/buzbuzz-protocol.ts';
+import type { Logger } from '../types.ts';
+import { runBinding, type BindClient, type BindTask } from './bind-client.ts';
+import type { PluginStore, StoredCredentials } from './store.ts';
+
+/** 网关回调：bootstrap 把 SDK 事件翻译成这几样 */
+export interface GatewayHooks {
+  onReady(profile: BotProfile | null): void;
+  onDisconnected(code: number, reason: string, willReconnect: boolean): void;
+  onProfileUpdate(profile: BotProfile): void;
+  /** SDK 第一次连就失败（换通行证被拒等） */
+  onStartFailed?(message: string): void;
+}
+
+/** 启动一次连接，返回停止函数 */
+export type StartGateway = (creds: StoredCredentials, hooks: GatewayHooks) => () => Promise<void> | void;
+
+/** 手动填写时先换一次通行证，确认编号密钥对得上 */
+export type VerifyCredentials = (appId: string, appSecret: string) => Promise<{ ok: true } | { ok: false; message: string }>;
+
+export interface ControllerOptions {
+  store: PluginStore;
+  bindClient: BindClient;
+  startGateway: StartGateway;
+  verifyCredentials: VerifyCredentials;
+  logger: Logger;
+  renderQr?: (url: string) => Promise<string | undefined>;
+  /** 终端里也打一份二维码（CLI 场景） */
+  onQrForTerminal?: (url: string) => void;
+  now?: () => number;
+}
+
+/** BuzBuzz 关闭连接时带的原因文字（契约 §5.4，统一用 4915） */
+const REASON_MAP: Record<string, { reason: StopReason; message: string }> = {
+  BUZBUZZ_REPLACED: { reason: 'replaced', message: '这个机器人已在其他设备连接' },
+  BUZBUZZ_BANNED: { reason: 'banned', message: '机器人已被封禁，详情见 BuzBuzz 里的机器人资料卡' },
+  BUZBUZZ_DELETED: { reason: 'deleted', message: '这个机器人已在 BuzBuzz 删除' },
+};
+
+export function classifyStop(code: number, reason: string): { reason: StopReason; message: string } {
+  const mapped = REASON_MAP[reason.trim()];
+  if (mapped) return mapped;
+  if (code === 4004) return { reason: 'auth', message: '凭据已失效（密钥可能被重置），请重新连接' };
+  return { reason: 'failed', message: `连接已断开（${code}${reason ? ` ${reason}` : ''}），请重试` };
+}
+
+/** 第一次连接就失败：SDK 把换通行证的 HTTP 状态写在错误文字里（"Token fetch failed: HTTP 401 — {...}"） */
+export function classifyStartFailure(message: string): { reason: StopReason; message: string } {
+  const serverMsg = /"message"\s*:\s*"([^"]+)"/.exec(message)?.[1];
+  if (/HTTP 401\b/.test(message)) return { reason: 'auth', message: '编号或密钥不对（可能在 BuzBuzz 重置过密钥或删除了机器人），请重新连接' };
+  if (/HTTP 403\b/.test(message)) return { reason: 'banned', message: serverMsg ?? '机器人已被封禁' };
+  return { reason: 'failed', message: `连不上 BuzBuzz：${serverMsg ?? message}` };
+}
+
+export class PluginController {
+  private state: PluginState = { phase: 'binding', qr: null };
+  private bindAbort: AbortController | null = null;
+  private stopGateway: (() => Promise<void> | void) | null = null;
+  private generation = 0;
+  private disposed = false;
+  private readonly now: () => number;
+
+  constructor(private readonly opts: ControllerOptions) {
+    this.now = opts.now ?? Date.now;
+  }
+
+  getState(): PluginState {
+    return this.state;
+  }
+
+  /** 插件 apply 时调用：有凭据就连，没有就开始绑定 */
+  start(): void {
+    const creds = this.opts.store.readCredentials();
+    if (creds) this.connect(creds);
+    else this.startBinding();
+  }
+
+  async handle(action: PluginAction): Promise<ActionResponse> {
+    if (this.disposed) return { ok: false, error: '插件已停止' };
+    switch (action.action) {
+      case 'refresh':
+        if (this.state.phase !== 'binding') return { ok: false, error: '当前不在扫码连接' };
+        this.startBinding();
+        return { ok: true };
+      case 'manual':
+        return this.manual(action.appId, action.appSecret);
+      case 'disconnect':
+      case 'change':
+        // 断开连接、更换机器人都是：停掉连接、删掉本机凭据、回到扫码
+        // （BuzBuzz 上的机器人还在，显示离线，以后可以再连）
+        await this.stopCurrentGateway();
+        this.opts.store.clearCredentials();
+        this.startBinding();
+        return { ok: true };
+      case 'retry': {
+        const creds = this.opts.store.readCredentials();
+        if (!creds) { this.startBinding(); return { ok: true }; }
+        this.connect(creds);
+        return { ok: true };
+      }
+      default:
+        return { ok: false, error: '不支持的操作' };
+    }
+  }
+
+  async dispose(): Promise<void> {
+    this.disposed = true;
+    this.bindAbort?.abort();
+    this.bindAbort = null;
+    await this.stopCurrentGateway();
+  }
+
+  // ── 绑定 ──
+
+  private startBinding(): void {
+    this.bindAbort?.abort();
+    const ctl = new AbortController();
+    this.bindAbort = ctl;
+    const gen = ++this.generation;
+    this.state = { phase: 'binding', qr: null };
+
+    void runBinding(this.opts.bindClient, ctl.signal, {
+      onTask: (task) => { void this.showQr(gen, task); },
+      onError: (message) => {
+        if (gen !== this.generation) return;
+        const qr = this.state.phase === 'binding' ? this.state.qr : null;
+        this.state = { phase: 'binding', qr, error: message };
+      },
+    }).then((result) => {
+      if (result === null || gen !== this.generation || this.disposed) return;
+      const creds: StoredCredentials = { appId: result.appId, appSecret: result.appSecret };
+      if (result.ownerOpenid) creds.ownerOpenid = result.ownerOpenid;
+      if (result.bot) creds.bot = result.bot;
+      try {
+        this.opts.store.writeCredentials(creds);
+      } catch (err) {
+        this.opts.logger.warn(`im-buzbuzz: 凭据保存失败，本次先直接连接（下次启动要重新连接）: ${errText(err)}`);
+      }
+      this.bindAbort = null;
+      this.connect(creds);
+    }).catch((err: unknown) => {
+      this.opts.logger.error(`im-buzbuzz: 绑定流程异常: ${errText(err)}`);
+    });
+  }
+
+  private async showQr(gen: number, task: BindTask): Promise<void> {
+    this.opts.onQrForTerminal?.(task.connectUrl);
+    let svg: string | undefined;
+    try {
+      svg = await this.opts.renderQr?.(task.connectUrl);
+    } catch (err) {
+      this.opts.logger.warn(`im-buzbuzz: 二维码渲染失败（页面改显示链接）: ${errText(err)}`);
+    }
+    if (gen !== this.generation || this.state.phase !== 'binding') return;
+    this.state = { phase: 'binding', qr: { url: task.connectUrl, svg, expiresAt: task.expiresAt } };
+  }
+
+  private async manual(appIdRaw: string, appSecretRaw: string): Promise<ActionResponse> {
+    const appId = (appIdRaw ?? '').trim();
+    const appSecret = (appSecretRaw ?? '').trim();
+    if (!/^\d{5,20}$/.test(appId)) return { ok: false, error: '编号应该是一串数字' };
+    if (appSecret === '') return { ok: false, error: '请填写密钥' };
+    const verified = await this.opts.verifyCredentials(appId, appSecret);
+    if (!verified.ok) return { ok: false, error: verified.message };
+    this.bindAbort?.abort();
+    this.bindAbort = null;
+    await this.stopCurrentGateway();
+    const creds: StoredCredentials = { appId, appSecret };
+    try {
+      this.opts.store.writeCredentials(creds);
+    } catch (err) {
+      return { ok: false, error: `保存失败：${errText(err)}` };
+    }
+    this.connect(creds);
+    return { ok: true };
+  }
+
+  // ── 连接 ──
+
+  private connect(creds: StoredCredentials): void {
+    this.bindAbort?.abort();
+    this.bindAbort = null;
+    const gen = ++this.generation;
+    const previous = this.stopGateway;
+    this.stopGateway = null;
+    this.state = { phase: 'connecting', appId: creds.appId, bot: creds.bot ?? null, since: this.now(), reconnecting: false };
+
+    const hooks: GatewayHooks = {
+      onReady: (profile) => {
+        if (gen !== this.generation) return;
+        const bot = profile ?? currentBot(this.state);
+        if (profile) this.saveProfile(profile);
+        this.state = { phase: 'connected', appId: creds.appId, bot };
+      },
+      onProfileUpdate: (profile) => {
+        if (gen !== this.generation) return;
+        this.saveProfile(profile);
+        if (this.state.phase === 'connected' || this.state.phase === 'connecting' || this.state.phase === 'stopped') {
+          this.state = { ...this.state, bot: profile };
+        }
+      },
+      onDisconnected: (code, reason, willReconnect) => {
+        if (gen !== this.generation) return;
+        const bot = currentBot(this.state);
+        if (willReconnect) {
+          this.state = { phase: 'connecting', appId: creds.appId, bot, since: this.now(), reconnecting: true };
+          return;
+        }
+        const stop = classifyStop(code, reason);
+        this.state = { phase: 'stopped', appId: creds.appId, bot, reason: stop.reason, message: stop.message };
+        // SDK 已经放弃重连；把子插件也停掉，免得残留
+        void this.stopCurrentGateway();
+      },
+      onStartFailed: (message) => {
+        if (gen !== this.generation) return;
+        const bot = currentBot(this.state);
+        const stop = classifyStartFailure(message);
+        this.state = { phase: 'stopped', appId: creds.appId, bot, reason: stop.reason, message: stop.message };
+        void this.stopCurrentGateway();
+      },
+    };
+
+    void Promise.resolve(previous?.()).catch(() => undefined).then(() => {
+      if (gen !== this.generation || this.disposed) return;
+      try {
+        this.stopGateway = this.opts.startGateway(creds, hooks);
+      } catch (err) {
+        this.state = { phase: 'stopped', appId: creds.appId, bot: creds.bot ?? null, reason: 'failed', message: `启动连接失败：${errText(err)}` };
+      }
+    });
+  }
+
+  private async stopCurrentGateway(): Promise<void> {
+    const stop = this.stopGateway;
+    this.stopGateway = null;
+    if (stop) {
+      try {
+        await stop();
+      } catch (err) {
+        this.opts.logger.warn(`im-buzbuzz: 停止连接出错: ${errText(err)}`);
+      }
+    }
+  }
+
+  private saveProfile(profile: BotProfile): void {
+    try {
+      this.opts.store.updateBotProfile(profile);
+    } catch (err) {
+      this.opts.logger.warn(`im-buzbuzz: 机器人资料保存失败: ${errText(err)}`);
+    }
+  }
+}
+
+function currentBot(state: PluginState): BotProfile | null {
+  return state.phase === 'binding' ? null : state.bot;
+}
+
+function errText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}

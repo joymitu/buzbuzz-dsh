@@ -97,6 +97,15 @@ export interface ImQQBotConfig {
   vision: VisionConfig;
   /** 附件发送（buzbuzz_send_file 工具与交付物投递共用） */
   sendFile: SendFileConfig;
+  /**
+   * BuzBuzz 运行时钩子（不进 Schema，由 index.ts 注入）：
+   * - scopePrompt：每次组装提示词时现读设置页的人设（改了马上生效，不用重载）
+   * - isImplicitMention：群里没 @ 它时要不要也回（「也可以主动说话」）
+   */
+  runtime?: {
+    scopePrompt?: (scope: 'c2c' | 'group') => string | undefined;
+    isImplicitMention?: (ctx: import('@tencent-connect/qqbot-nodejs').MiddlewareContext) => boolean;
+  };
 }
 
 /** 访问控制子 Schema（独立导出：config 路由的服务端校验复用） */
