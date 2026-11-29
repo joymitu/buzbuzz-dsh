@@ -337,7 +337,7 @@ describe('OutboundRouter: 群里不发出错信息', () => {
     const { outbound, bot } = setup();
     outbound.routeSessionEvent({ header: { id: 'sess-qq' } }, failedTurn);
     await settle();
-    expect(bot.sendMarkdown).toHaveBeenCalledWith(c2cTarget, expect.stringContaining('MISSING_CREDENTIAL'));
+    expect(bot.sendMarkdown).toHaveBeenCalledWith(c2cTarget, expect.stringContaining('还没配模型'));
   });
 
   it('群聊：正常回复照发，一字不改', async () => {
@@ -375,3 +375,11 @@ describe('OutboundRouter: 上报每一轮的结果', () => {
   });
 });
 
+
+describe('dmTurnErrorText', () => {
+  it('没配模型说人话，别的错误带上错误码', async () => {
+    const { dmTurnErrorText } = await import('./outbound.ts');
+    expect(dmTurnErrorText('MISSING_CREDENTIAL', 'no API key')).not.toContain('MISSING_CREDENTIAL');
+    expect(dmTurnErrorText('RATE_LIMITED', 'slow down')).toContain('`RATE_LIMITED`: slow down');
+  });
+});

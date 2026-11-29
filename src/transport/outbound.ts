@@ -295,7 +295,7 @@ class OutboundRouter {
           // 群里不发出错提示（比如没配模型密钥）：机器人就当没接话，原因只记日志，创建者在 DSH 里看
           this.logger.warn(`im-buzbuzz: 群聊这一轮出错，没发到群里：${failure.code}: ${failure.message}`);
         } else {
-          await this.send(record, `⚠️ 本轮异常结束\n\`${failure.code}\`: ${failure.message}`, 'sendTurnEndError');
+          await this.send(record, dmTurnErrorText(failure.code, failure.message), 'sendTurnEndError');
         }
       }
       if (files.length > 0 && this.deliverer !== undefined) {
@@ -339,4 +339,12 @@ export function createOutboundHandler(
     routeSessionEvent: (session, event) => router.route(session, event),
     routeStreamFrame: (agentId, delta) => router.routeStreamFrame(agentId, delta),
   };
+}
+
+/** 私聊里告诉创建者这一轮为什么没回上：常见的说人话，别的照原样带上错误码方便排查 */
+export function dmTurnErrorText(code: string, message: string): string {
+  if (code === 'MISSING_CREDENTIAL') {
+    return '⚠️ 还没配模型，我收到消息也回不了话。在 DSH 里登录 DeepSeek 账号或添加 API Key 后就好。';
+  }
+  return `⚠️ 这次没能回复\n\`${code}\`: ${message}`;
 }
