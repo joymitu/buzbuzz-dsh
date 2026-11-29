@@ -48,7 +48,14 @@ pnpm build   # 打包界面要 Node 23.6 以上（直接读 TypeScript 配置）
 | `BUZBUZZ_SITE_URL` | BuzBuzz 站点地址，默认 `https://buzbuzz.com`；本地开发填 `http://localhost:8080` |
 | `BUZBUZZ_DATA_DIR` | 数据目录（绝对路径），默认 `~/.dsh-buzbuzz` |
 
-用单独的 profile 测试，别碰你日常用的 DSH：
+没有后端时可以连假服务器（照 BuzBuzz 机器人契约写的，带控制台：模拟扫码确认、发私聊 / 群消息、顶掉 / 封禁 / 删除、改名）：
+
+```bash
+node scripts/mock-buzbuzz.mjs        # 控制台 http://127.0.0.1:18080/
+# DSH 启动时带上 BUZBUZZ_SITE_URL=http://127.0.0.1:18080
+```
+
+用单独的 profile 测试，别碰你日常用的 DSH（`DSH_HOME` 指到别的文件夹最干净）：
 
 ```bash
 npx @deepseek-ai/dsh plugin --profile buzbuzz-dev add /path/to/buzbuzz-dsh

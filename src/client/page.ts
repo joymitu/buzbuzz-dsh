@@ -79,7 +79,12 @@ export function BuzBuzzPanel(): ReactNode {
   const showManual = manual && (state.phase === 'binding' || state.phase === 'stopped');
   return h('div', { className: 'bbz-wrap' },
     showManual
-      ? h(ManualForm, { onDone: () => setManual(false), run })
+      ? h(ManualForm, {
+        onDone: () => setManual(false),
+        // 从「已停下」那张卡进来的：点「改用扫码连接」就真的去扫码，而不是回到停下的卡
+        onQr: () => { setManual(false); if (state.phase === 'stopped') void run({ action: 'change' }); },
+        run,
+      })
       : h(StatusCard, { state, run, onManual: () => setManual(true) }),
     state.phase === 'binding' ? null : h(SettingsCard),
   );
@@ -191,14 +196,14 @@ function BotHeader({ bot, appId, online }: { bot: BotProfile | null; appId: stri
         h('span', { className: `bbz-badge${online ? ' bbz-badge-on' : ''}` }, online ? '在线' : '离线'),
       ),
       h('p', { className: 'bbz-small', style: { marginTop: 2 } },
-        bot?.ownerName ? `已连接到 BuzBuzz · 创建者：${bot.ownerName}` : `BuzBuzz 机器人 · 编号 ${appId}`),
+        [online ? '已连接到 BuzBuzz' : 'BuzBuzz 机器人', bot?.ownerName ? `创建者：${bot.ownerName}` : `编号 ${appId}`].join(' · ')),
     ),
   );
 }
 
 // ── 手动填写 ──
 
-function ManualForm({ onDone, run }: { onDone: () => void; run: (a: PluginAction) => Promise<ActionResponse> }): ReactNode {
+function ManualForm({ onDone, onQr, run }: { onDone: () => void; onQr: () => void; run: (a: PluginAction) => Promise<ActionResponse> }): ReactNode {
   const [appId, setAppId] = useState('');
   const [secret, setSecret] = useState('');
   const [busy, setBusy] = useState(false);
@@ -223,7 +228,7 @@ function ManualForm({ onDone, run }: { onDone: () => void; run: (a: PluginAction
     ),
     error ? h('p', { className: 'bbz-error' }, error) : null,
     h('div', { className: 'bbz-actions', style: { marginTop: 8 } },
-      h('button', { className: 'bbz-link', onClick: onDone }, '改用扫码连接'),
+      h('button', { className: 'bbz-link', onClick: onQr }, '改用扫码连接'),
       h('button', { className: 'bbz-btn bbz-primary', disabled: busy || appId.trim() === '' || secret.trim() === '', onClick: () => void submit() }, busy ? '正在验证…' : '保存'),
     ),
   );

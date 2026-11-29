@@ -3,9 +3,8 @@
 # 当本包通过 `dsh plugin --profile <name> add dsh-buzbuzz` 安装后，
 # dsh 启动时自动加载此 patch。
 #
-# 环境变量：
-#   BUZBUZZ_APPID  - QQ Bot AppID（必填）
-#   BUZBUZZ_SECRET - QQ Bot AppSecret（必填）
+# 凭据不写在这里：在插件页扫码连接，存在 ~/.dsh-buzbuzz/credentials.json。
+# 环境变量 BUZBUZZ_APPID / BUZBUZZ_SECRET（机器人编号 / 密钥）是可选的，有就第一次启动时导入。
 #
 # 叠加顺序：dsh-base → 本 bundle patch → profile cordis.patch.yml → --patch
 

@@ -267,3 +267,15 @@ describe('其他', () => {
     expect(parseAction({ action: 'rm -rf' })).toBeNull();
   });
 });
+
+describe('数据目录', () => {
+  it('BUZBUZZ_DATA_DIR 是绝对路径才用，否则 ~/.dsh-buzbuzz', async () => {
+    const { dataHome } = await import('../shared/dirs.ts');
+    const { homedir } = await import('node:os');
+    const { resolve } = await import('node:path');
+    const abs = resolve(homedir(), 'x-test');
+    expect(dataHome(abs)).toBe(abs);
+    expect(dataHome('relative/dir')).toBe(resolve(homedir(), '.dsh-buzbuzz'));
+    expect(dataHome(undefined)).toBe(resolve(homedir(), '.dsh-buzbuzz'));
+  });
+});

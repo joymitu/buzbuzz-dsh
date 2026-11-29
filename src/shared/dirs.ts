@@ -5,10 +5,15 @@
  * 避免各模块各自 `resolve(homedir(), '.dsh-buzbuzz', ...)` 造成漂移。
  */
 import { homedir } from 'node:os';
-import { resolve } from 'node:path';
+import { isAbsolute, resolve } from 'node:path';
 
-/** 插件数据根目录（区别于宿主的 ~/.dsh） */
-export const PLUGIN_HOME = resolve(homedir(), '.dsh-buzbuzz');
+/** 插件数据根目录（区别于宿主的 ~/.dsh）。环境变量 BUZBUZZ_DATA_DIR（绝对路径）可以改，测试 profile 用 */
+export const PLUGIN_HOME = dataHome(process.env.BUZBUZZ_DATA_DIR);
+
+export function dataHome(env: string | undefined): string {
+  const v = env?.trim();
+  return v && isAbsolute(v) ? resolve(v) : resolve(homedir(), '.dsh-buzbuzz');
+}
 
 /**
  * agent 工作目录：显式配置优先（空串视为未配置），缺省 PLUGIN_HOME/workspace。

@@ -28,6 +28,8 @@ interface Mock {
   identifies: number;
   pushC2C(content: string): string;
   kick(reason: string): void;
+  /** 模拟服务端重启后通行证全失效：换一批通行证，并掐断连接 */
+  forgetTokens(): void;
   confirmBind(): void;
   close(): Promise<void>;
 }
@@ -38,6 +40,8 @@ async function startMock(): Promise<Mock> {
   let socket: WebSocket | null = null;
   let bindConfirmed = false;
   let identifies = 0;
+  let tokenVer = 0;
+  const token = (): string => `TOKEN${tokenVer}`;
   let port = 0;
 
   const json = (res: ServerResponse, status: number, body: unknown): void => {
@@ -68,11 +72,11 @@ async function startMock(): Promise<Mock> {
     // §5.2 换通行证
     if (path === '/bot-api/app/getAppAccessToken' && req.method === 'POST') {
       const body = await readBody(req);
-      if (body.appId === APP_ID && body.clientSecret === SECRET) json(res, 200, { access_token: 'TOKEN', expires_in: 7200 });
+      if (body.appId === APP_ID && body.clientSecret === SECRET) json(res, 200, { access_token: token(), expires_in: 7200 });
       else json(res, 401, { code: 100016, message: '编号或密钥不对' });
       return;
     }
-    if (req.headers.authorization !== 'QQBot TOKEN') { json(res, 401, { code: 11244, message: '通行证无效' }); return; }
+    if (req.headers.authorization !== `QQBot ${token()}`) { json(res, 401, { code: 11244, message: '通行证无效' }); return; }
     // §5.3
     if (path === '/bot-api/gateway' || path === '/bot-api/gateway/bot') {
       json(res, 200, { url: `ws://127.0.0.1:${port}/bot-api/websocket`, shards: 1 });
@@ -99,7 +103,7 @@ async function startMock(): Promise<Mock> {
         const p = JSON.parse(raw.toString()) as { op: number; d: Record<string, unknown> | null };
         if (p.op === 2) {
           identifies += 1;
-          if (p.d?.token !== 'QQBot TOKEN') { ws.close(4004, 'invalid token'); return; }
+          if (p.d?.token !== `QQBot ${token()}`) { ws.close(4004, 'invalid token'); return; }
           ws.send(JSON.stringify({ op: 0, s: ++seq, t: 'READY', d: {
             version: 1, session_id: 'S1', user: { id: APP_ID, username: '肥啾', bot: true }, shard: [0, 1],
             bot_profile: { name: '肥啾', avatar_url: 'https://cdn.example/a.png', bio: '爱吃小鱼干', owner_openid: OWNER, owner_name: '小明' },
@@ -126,6 +130,7 @@ async function startMock(): Promise<Mock> {
       return id;
     },
     kick(reason) { socket?.close(4915, reason); },
+    forgetTokens() { tokenVer += 1; socket?.terminate(); },
     confirmBind() { bindConfirmed = true; },
     async close() {
       for (const c of wss.clients) c.terminate();
@@ -194,6 +199,8 @@ describe('对照契约的端到端', () => {
     await vi.waitFor(() => expect(controller.getState()).toMatchObject({ phase: 'stopped', reason: 'replaced' }), { timeout: 5000 });
     await new Promise((r) => setTimeout(r, 1500));
     expect(mock.identifies).toBe(identifiesBefore); // 没有自动重连
+    // SDK 之后还会让 start() 失败，不能把「已在其他设备连接」盖掉
+    expect(controller.getState()).toMatchObject({ phase: 'stopped', reason: 'replaced', message: '这个机器人已在其他设备连接' });
     await controller.dispose();
   }, 30000);
 
@@ -212,6 +219,27 @@ describe('对照契约的端到端', () => {
     await vi.waitFor(() => expect(controller.getState()).toMatchObject({ phase: 'connected', bot: { name: '肥啾' } }), { timeout: 10000 });
     await controller.dispose();
   }, 20000);
+
+  it('服务端重启后旧通行证失效：插件自己重启连接、换新通行证连回来', async () => {
+    const store = new PluginStore(home);
+    store.writeCredentials({ appId: APP_ID, appSecret: SECRET });
+    const controller = new PluginController({
+      store,
+      bindClient: new BindClient({ base: `${mock.base}/api/bot-bind/tasks`, userAgent: 'e2e' }),
+      verifyCredentials: createVerifier(`${mock.base}/bot-api`, 'e2e'),
+      startGateway: sdkGateway(mock.base),
+      logger: silent,
+      restartAfterMs: 1500,
+    });
+    controller.start();
+    await vi.waitFor(() => expect(controller.getState()).toMatchObject({ phase: 'connected' }), { timeout: 10000 });
+    const before = mock.identifies;
+    mock.forgetTokens();
+    await vi.waitFor(() => expect(controller.getState()).toMatchObject({ phase: 'connecting', reconnecting: true }), { timeout: 5000 });
+    await vi.waitFor(() => expect(controller.getState()).toMatchObject({ phase: 'connected', bot: { name: '肥啾' } }), { timeout: 15000 });
+    expect(mock.identifies).toBeGreaterThan(before);
+    await controller.dispose();
+  }, 30000);
 
   it('密钥被重置：第一次连接就被拒，提示重新连接', async () => {
     const store = new PluginStore(home);

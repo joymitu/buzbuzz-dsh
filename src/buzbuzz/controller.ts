@@ -34,7 +34,14 @@ export interface ControllerOptions {
   /** 终端里也打一份二维码（CLI 场景） */
   onQrForTerminal?: (url: string) => void;
   now?: () => number;
+  /**
+   * 断线后多久还没连回来就整个重启连接（默认 60 秒）。SDK 自己重连时会一直用缓存的旧通行证，
+   * 服务端那边通行证失效了（比如被清掉）就永远连不回来；重启连接会重新换通行证。
+   */
+  restartAfterMs?: number;
 }
+
+const DEFAULT_RESTART_AFTER_MS = 60_000;
 
 /** BuzBuzz 关闭连接时带的原因文字（契约 §5.4，统一用 4915） */
 const REASON_MAP: Record<string, { reason: StopReason; message: string }> = {
@@ -64,6 +71,7 @@ export class PluginController {
   private stopGateway: (() => Promise<void> | void) | null = null;
   private generation = 0;
   private disposed = false;
+  private restartTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly now: () => number;
 
   constructor(private readonly opts: ControllerOptions) {
@@ -111,6 +119,7 @@ export class PluginController {
 
   async dispose(): Promise<void> {
     this.disposed = true;
+    this.clearRestartTimer();
     this.bindAbort?.abort();
     this.bindAbort = null;
     await this.stopCurrentGateway();
@@ -183,19 +192,25 @@ export class PluginController {
 
   // ── 连接 ──
 
-  private connect(creds: StoredCredentials): void {
+  /** auto = 断线太久自动重启的那次：连不上服务器时不停下，接着等下一轮 */
+  private connect(creds: StoredCredentials, auto = false): void {
     this.bindAbort?.abort();
     this.bindAbort = null;
+    this.clearRestartTimer();
     const gen = ++this.generation;
     const previous = this.stopGateway;
     this.stopGateway = null;
-    this.state = { phase: 'connecting', appId: creds.appId, bot: creds.bot ?? null, since: this.now(), reconnecting: false };
+    const prevBot = currentBot(this.state);
+    this.state = auto
+      ? { phase: 'connecting', appId: creds.appId, bot: prevBot ?? creds.bot ?? null, since: this.state.phase === 'connecting' ? this.state.since : this.now(), reconnecting: true }
+      : { phase: 'connecting', appId: creds.appId, bot: creds.bot ?? null, since: this.now(), reconnecting: false };
 
     const hooks: GatewayHooks = {
       onReady: (profile) => {
         if (gen !== this.generation) return;
         const bot = profile ?? currentBot(this.state);
         if (profile) this.saveProfile(profile);
+        this.clearRestartTimer();
         this.state = { phase: 'connected', appId: creds.appId, bot };
       },
       onProfileUpdate: (profile) => {
@@ -209,7 +224,9 @@ export class PluginController {
         if (gen !== this.generation) return;
         const bot = currentBot(this.state);
         if (willReconnect) {
-          this.state = { phase: 'connecting', appId: creds.appId, bot, since: this.now(), reconnecting: true };
+          const since = this.state.phase === 'connecting' ? this.state.since : this.now();
+          this.state = { phase: 'connecting', appId: creds.appId, bot, since, reconnecting: true };
+          this.scheduleRestart(gen, creds);
           return;
         }
         const stop = classifyStop(code, reason);
@@ -219,8 +236,17 @@ export class PluginController {
       },
       onStartFailed: (message) => {
         if (gen !== this.generation) return;
+        // SDK 遇到不重连的关闭码（4915 等）会先报断开、再让 start() 失败；断开那边已经给了准确原因，别覆盖
+        if (this.state.phase === 'stopped') return;
         const bot = currentBot(this.state);
         const stop = classifyStartFailure(message);
+        if (auto && stop.reason === 'failed') {
+          // 自动重启时服务器还没好：保持「正在重连」，过一会儿再试
+          this.opts.logger.warn(`im-buzbuzz: 重新连接失败，稍后再试: ${message}`);
+          void this.stopCurrentGateway();
+          this.scheduleRestart(gen, creds);
+          return;
+        }
         this.state = { phase: 'stopped', appId: creds.appId, bot, reason: stop.reason, message: stop.message };
         void this.stopCurrentGateway();
       },
@@ -234,6 +260,23 @@ export class PluginController {
         this.state = { phase: 'stopped', appId: creds.appId, bot: creds.bot ?? null, reason: 'failed', message: `启动连接失败：${errText(err)}` };
       }
     });
+  }
+
+  private scheduleRestart(gen: number, creds: StoredCredentials): void {
+    if (this.restartTimer !== null) return;
+    const timer = setTimeout(() => {
+      this.restartTimer = null;
+      if (gen !== this.generation || this.disposed || this.state.phase !== 'connecting') return;
+      this.opts.logger.info('im-buzbuzz: 断线太久，重新换通行证再连');
+      this.connect(creds, true);
+    }, this.opts.restartAfterMs ?? DEFAULT_RESTART_AFTER_MS);
+    (timer as { unref?: () => void }).unref?.();
+    this.restartTimer = timer;
+  }
+
+  private clearRestartTimer(): void {
+    if (this.restartTimer !== null) clearTimeout(this.restartTimer);
+    this.restartTimer = null;
   }
 
   private async stopCurrentGateway(): Promise<void> {
