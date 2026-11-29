@@ -22,7 +22,7 @@ afterEach(() => { rmSync(home, { recursive: true, force: true }); });
 
 describe('site', () => {
   it('默认连正式站，可用 BUZBUZZ_SITE_URL 覆盖', () => {
-    expect(botApiBase({})).toBe('https://buzbuzz.com/bot-api');
+    expect(botApiBase({})).toBe('https://buzbuzz.cn/bot-api');
     expect(bindApiBase({ BUZBUZZ_SITE_URL: 'http://localhost:8080/' })).toBe('http://localhost:8080/api/bot-bind/tasks');
   });
 });

@@ -1,6 +1,6 @@
 # dsh-buzbuzz
 
-在 [BuzBuzz](https://buzbuzz.com) 的私聊和群聊里养你的 DeepSeek Harness（DSH）机器人。
+在 [BuzBuzz](https://buzbuzz.cn) 的私聊和群聊里养你的 DeepSeek Harness（DSH）机器人。
 
 机器人的人设、记忆、模型都在你自己电脑上的 DSH 里；BuzBuzz 只负责收发消息。只有你（创建者）能私聊它、能把它拉进群；群里的其他人可以 @ 它、回复它。
 
@@ -83,7 +83,7 @@ pnpm build   # 打包界面要 Node 23.6 以上（直接读 TypeScript 配置）
 
 | 变量 | 说明 |
 |---|---|
-| `BUZBUZZ_SITE_URL` | BuzBuzz 站点地址，默认 `https://buzbuzz.com`；本地开发填 `http://localhost:8080` |
+| `BUZBUZZ_SITE_URL` | BuzBuzz 站点地址，默认 `https://buzbuzz.cn`；本地开发填 `http://localhost:8080` |
 | `BUZBUZZ_DATA_DIR` | 数据目录（绝对路径），默认 `~/.dsh-buzbuzz` |
 
 没有后端时可以连假服务器（照 BuzBuzz 机器人契约写的，带控制台：模拟扫码确认、发私聊 / 群消息、顶掉 / 封禁 / 删除、改名）：
