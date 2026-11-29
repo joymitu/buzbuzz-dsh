@@ -6,7 +6,6 @@ import { createElement as h, useCallback, useEffect, useRef, useState, type Reac
 import {
   ACTION_PATH,
   DEFAULT_SETTINGS,
-  GROUP_EXTRA_MAX,
   PERSONA_MAX,
   SETTINGS_PATH,
   STATE_PATH,
@@ -243,7 +242,6 @@ function ManualForm({ onDone, onQr, run }: { onDone: () => void; onQr: () => voi
 function SettingsCard(): ReactNode {
   const [settings, setSettings] = useState<PluginSettings | null>(null);
   const [saved, setSaved] = useState<PluginSettings | null>(null);
-  const [showExtra, setShowExtra] = useState(false);
   const [status, setStatus] = useState<{ kind: 'idle' } | { kind: 'saving' } | { kind: 'saved' } | { kind: 'error'; text: string }>({ kind: 'idle' });
 
   useEffect(() => {
@@ -253,7 +251,7 @@ function SettingsCard(): ReactNode {
         const res = await fetch(SETTINGS_PATH, { cache: 'no-store' });
         const body = (await res.json()) as { settings?: PluginSettings };
         const s = body.settings ?? DEFAULT_SETTINGS;
-        if (alive) { setSettings(s); setSaved(s); setShowExtra(s.groupExtra.trim() !== ''); }
+        if (alive) { setSettings(s); setSaved(s); }
       } catch {
         if (alive) { setSettings(DEFAULT_SETTINGS); setSaved(DEFAULT_SETTINGS); }
       }
@@ -280,25 +278,26 @@ function SettingsCard(): ReactNode {
   };
 
   return h('div', { className: 'bbz-card' },
+    // 照 DSH 官方 QQ 插件的「个性化提示词」：群聊、私聊两份分开（用户 2026-11-30），先群聊后私聊
     h('p', { className: 'bbz-section-title' }, '人设'),
     h('div', { className: 'bbz-field' },
+      h('span', { className: 'bbz-label' }, '群聊人设'),
       h('textarea', {
-        className: 'bbz-textarea', value: settings.persona, maxLength: PERSONA_MAX,
-        placeholder: '它是谁、怎么说话、喜欢什么……私聊和群聊都用这一份',
-        onChange: (e: { target: { value: string } }) => patch({ persona: e.target.value }),
+        className: 'bbz-textarea', value: settings.groupPersona, maxLength: PERSONA_MAX,
+        placeholder: '在群聊里它是谁、怎么说话……只在群聊里用',
+        onChange: (e: { target: { value: string } }) => patch({ groupPersona: e.target.value }),
       }),
-      h('span', { className: 'bbz-count' }, `${settings.persona.length} / ${PERSONA_MAX}`),
+      h('span', { className: 'bbz-count' }, `${settings.groupPersona.length} / ${PERSONA_MAX}`),
     ),
-    showExtra
-      ? h('div', { className: 'bbz-field' },
-        h('span', { className: 'bbz-label' }, '群聊里另外补充（选填）'),
-        h('textarea', {
-          className: 'bbz-textarea bbz-textarea-sm', value: settings.groupExtra, maxLength: GROUP_EXTRA_MAX,
-          placeholder: '只在群聊里用，比如「群里说话简短一点」',
-          onChange: (e: { target: { value: string } }) => patch({ groupExtra: e.target.value }),
-        }),
-      )
-      : h('button', { className: 'bbz-link', style: { marginBottom: 12 }, onClick: () => setShowExtra(true) }, '＋ 群聊里另外补充（选填）'),
+    h('div', { className: 'bbz-field' },
+      h('span', { className: 'bbz-label' }, '私聊人设'),
+      h('textarea', {
+        className: 'bbz-textarea', value: settings.dmPersona, maxLength: PERSONA_MAX,
+        placeholder: '和你私聊时它是谁、怎么说话……只在私聊里用',
+        onChange: (e: { target: { value: string } }) => patch({ dmPersona: e.target.value }),
+      }),
+      h('span', { className: 'bbz-count' }, `${settings.dmPersona.length} / ${PERSONA_MAX}`),
+    ),
 
     h('p', { className: 'bbz-section-title', style: { marginTop: 8 } }, '在群聊里'),
     h(Choice, {

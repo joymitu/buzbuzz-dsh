@@ -37,20 +37,19 @@ export type PluginState =
 
 export type GroupMode = 'mention' | 'proactive';
 
-/** 设置页能改的两块 */
+/** 设置页能改的：私聊人设、群聊人设（用户 2026-11-30：两个要分开）、在群聊里 */
 export interface PluginSettings {
-  /** 人设：私聊、群聊都用 */
-  persona: string;
-  /** 群聊里另外补充（选填） */
-  groupExtra: string;
+  /** 私聊人设：只在私聊里用 */
+  dmPersona: string;
+  /** 群聊人设：只在群聊里用 */
+  groupPersona: string;
   /** 在群聊里：只回复 @ 它 / 也可以主动说话 */
   groupMode: GroupMode;
 }
 
-export const DEFAULT_SETTINGS: PluginSettings = { persona: '', groupExtra: '', groupMode: 'mention' };
+export const DEFAULT_SETTINGS: PluginSettings = { dmPersona: '', groupPersona: '', groupMode: 'mention' };
 
 export const PERSONA_MAX = 4000;
-export const GROUP_EXTRA_MAX = 2000;
 
 /** 设置页能发的动作 */
 export type PluginAction =

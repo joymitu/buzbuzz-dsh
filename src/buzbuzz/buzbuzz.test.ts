@@ -42,18 +42,27 @@ describe('PluginStore', () => {
 
   it('设置有默认值，非法值回到默认，改了马上读到', () => {
     const store = new PluginStore(home);
-    expect(store.readSettings()).toEqual({ persona: '', groupExtra: '', groupMode: 'mention' });
-    store.writeSettings({ persona: '你是肥啾', groupMode: 'proactive', extra: 1 });
-    expect(store.readSettings()).toEqual({ persona: '你是肥啾', groupExtra: '', groupMode: 'proactive' });
+    expect(store.readSettings()).toEqual({ dmPersona: '', groupPersona: '', groupMode: 'mention' });
+    store.writeSettings({ dmPersona: '你是肥啾', groupMode: 'proactive', extra: 1 });
+    expect(store.readSettings()).toEqual({ dmPersona: '你是肥啾', groupPersona: '', groupMode: 'proactive' });
     expect(JSON.parse(readFileSync(store.settingsPath, 'utf8')).extra).toBeUndefined();
-    expect(normalizeSettings({ groupMode: 'x', persona: 3 })).toEqual({ persona: '', groupExtra: '', groupMode: 'mention' });
+    expect(normalizeSettings({ groupMode: 'x', dmPersona: 3 })).toEqual({ dmPersona: '', groupPersona: '', groupMode: 'mention' });
   });
 
-  it('人设：私聊只用人设，群聊加上群聊补充', () => {
-    const s = { persona: '你是肥啾', groupExtra: '群里少说话', groupMode: 'mention' as const };
-    expect(scopePrompt(s, 'c2c')).toBe('你是肥啾');
-    expect(scopePrompt(s, 'group')).toBe('你是肥啾\n\n群里少说话');
-    expect(scopePrompt({ persona: ' ', groupExtra: '', groupMode: 'mention' }, 'group')).toBeUndefined();
+  it('老设置（共用人设 + 群聊补充）自动换成私聊、群聊两份，说话跟原来一样', () => {
+    expect(normalizeSettings({ persona: '你是肥啾', groupExtra: '群里少说话', groupMode: 'proactive' }))
+      .toEqual({ dmPersona: '你是肥啾', groupPersona: '你是肥啾\n\n群里少说话', groupMode: 'proactive' });
+    expect(normalizeSettings({ persona: '你是肥啾', groupExtra: '' }).groupPersona).toBe('你是肥啾');
+    // 已经有新字段的，不再拿老字段覆盖
+    expect(normalizeSettings({ persona: '老的', dmPersona: '新私聊', groupPersona: '' }))
+      .toEqual({ dmPersona: '新私聊', groupPersona: '', groupMode: 'mention' });
+  });
+
+  it('人设：私聊只用私聊人设，群聊只用群聊人设', () => {
+    const s = { dmPersona: '私聊里温柔一点', groupPersona: '群里说话简短', groupMode: 'mention' as const };
+    expect(scopePrompt(s, 'c2c')).toBe('私聊里温柔一点');
+    expect(scopePrompt(s, 'group')).toBe('群里说话简短');
+    expect(scopePrompt({ dmPersona: '有', groupPersona: ' ', groupMode: 'mention' }, 'group')).toBeUndefined();
   });
 });
 
