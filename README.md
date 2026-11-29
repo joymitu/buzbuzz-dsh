@@ -38,7 +38,7 @@ npx @deepseek-ai/dsh --profile <名字>
 ```bash
 pnpm install
 pnpm test
-pnpm build
+pnpm build   # 打包界面要 Node 23.6 以上（直接读 TypeScript 配置）；测试用 Node 20 就行
 ```
 
 环境变量：
