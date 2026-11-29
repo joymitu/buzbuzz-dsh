@@ -178,6 +178,23 @@ describe('PluginController', () => {
     expect(controller.getState()).toMatchObject({ phase: 'connected', bot: { name: '肥啾2' } });
   });
 
+  it('回话出错（没配模型密钥）：插件页提醒，重连后还在，回话成功就消失', async () => {
+    const { controller, hooks } = setup({ creds: true });
+    controller.start();
+    await tick();
+    hooks().onReady({ name: '肥啾', avatarUrl: null });
+    hooks().onReplyResult?.({ ok: false, code: 'MISSING_CREDENTIAL', message: 'no API key' });
+    const s1 = controller.getState();
+    expect(s1.phase === 'connected' && s1.replyIssue?.text).toContain('还没配模型');
+    hooks().onDisconnected(4009, '', true);
+    hooks().onReady(null);
+    const s2 = controller.getState();
+    expect(s2.phase === 'connected' && s2.replyIssue?.code).toBe('MISSING_CREDENTIAL');
+    hooks().onReplyResult?.({ ok: true });
+    const s3 = controller.getState();
+    expect(s3.phase === 'connected' && s3.replyIssue).toBeNull();
+  });
+
   it('断线重连中 / 被顶掉', async () => {
     const { controller, hooks, stops } = setup({ creds: true });
     controller.start();

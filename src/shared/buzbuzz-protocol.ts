@@ -23,12 +23,15 @@ export interface BotProfile {
 export type StopReason = 'replaced' | 'banned' | 'deleted' | 'auth' | 'failed';
 
 /** 插件状态（设置页每秒拉一次） */
+/** 机器人回话出错（比如没配模型密钥）：群里不发报错，改在插件页提醒创建者；下一次回话成功就消失 */
+export interface ReplyIssue { code: string; text: string; at: number }
+
 export type PluginState =
   /** 未绑定：直接显示二维码；qr 为 null 表示正在取码 */
   | { phase: 'binding'; qr: { url: string; svg?: string; expiresAt: number } | null; error?: string }
   /** 拿到凭据、正在连（含断线重连中） */
   | { phase: 'connecting'; appId: string; bot: BotProfile | null; since: number; reconnecting: boolean }
-  | { phase: 'connected'; appId: string; bot: BotProfile | null }
+  | { phase: 'connected'; appId: string; bot: BotProfile | null; replyIssue?: ReplyIssue | null }
   /** 被顶掉 / 封禁 / 删除 / 凭据失效 / 连不上：不再自动重连 */
   | { phase: 'stopped'; appId: string; bot: BotProfile | null; reason: StopReason; message: string };
 

@@ -4,7 +4,7 @@
  * 连接本身（QQ 格式的 SDK + 收发）由调用方注入的 startGateway 负责，跑在一个可以单独
  * dispose 的子插件里，所以换机器人、断开都不需要 DSH 重载插件。
  */
-import type { BotProfile, PluginAction, PluginState, StopReason, ActionResponse } from '../shared/buzbuzz-protocol.ts';
+import type { BotProfile, PluginAction, PluginState, ReplyIssue, StopReason, ActionResponse } from '../shared/buzbuzz-protocol.ts';
 import type { Logger } from '../types.ts';
 import { runBinding, type BindClient, type BindTask } from './bind-client.ts';
 import type { PluginStore, StoredCredentials } from './store.ts';
@@ -16,6 +16,8 @@ export interface GatewayHooks {
   onProfileUpdate(profile: BotProfile): void;
   /** SDK 第一次连就失败（换通行证被拒等） */
   onStartFailed?(message: string): void;
+  /** 每一轮回话结束：出错（比如没配模型密钥）就在插件页提醒，成功就清掉 */
+  onReplyResult?(result: { ok: true } | { ok: false; code: string; message: string }): void;
 }
 
 /** 启动一次连接，返回停止函数 */
@@ -72,6 +74,8 @@ export class PluginController {
   private generation = 0;
   private disposed = false;
   private restartTimer: ReturnType<typeof setTimeout> | null = null;
+  /** 最近一次回话出错（重连期间状态不是 connected，先存这里） */
+  private lastReplyIssue: ReplyIssue | null = null;
   private readonly now: () => number;
 
   constructor(private readonly opts: ControllerOptions) {
@@ -211,7 +215,16 @@ export class PluginController {
         const bot = profile ?? currentBot(this.state);
         if (profile) this.saveProfile(profile);
         this.clearRestartTimer();
-        this.state = { phase: 'connected', appId: creds.appId, bot };
+        // 回话出错的提醒跨重连保留：没配密钥的话重连了也还是回不了
+        const replyIssue = this.state.phase === 'connected' ? this.state.replyIssue ?? null : this.lastReplyIssue;
+        this.state = { phase: 'connected', appId: creds.appId, bot, replyIssue };
+      },
+      onReplyResult: (result) => {
+        if (gen !== this.generation) return;
+        const issue = result.ok ? null : describeReplyIssue(result.code, result.message, this.now());
+        if (!result.ok) this.opts.logger.warn(`im-buzbuzz: 机器人回话出错 ${result.code}: ${result.message}`);
+        this.lastReplyIssue = issue;
+        if (this.state.phase === 'connected') this.state = { ...this.state, replyIssue: issue };
       },
       onProfileUpdate: (profile) => {
         if (gen !== this.generation) return;
@@ -298,6 +311,14 @@ export class PluginController {
       this.opts.logger.warn(`im-buzbuzz: 机器人资料保存失败: ${errText(err)}`);
     }
   }
+}
+
+/** 回话出错 → 插件页上给创建者看的话（群里不发报错，只在这里提醒） */
+export function describeReplyIssue(code: string, message: string, at: number): ReplyIssue {
+  const text = code === 'MISSING_CREDENTIAL'
+    ? '还没配模型，机器人收到消息也回不了话。在 DSH 里登录 DeepSeek 账号或添加 API Key 后就好。'
+    : `机器人上一次回话出错了（${code}：${message}）。群里不会显示这条报错。`;
+  return { code, text, at };
 }
 
 function currentBot(state: PluginState): BotProfile | null {

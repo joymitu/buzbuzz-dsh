@@ -350,3 +350,28 @@ describe('OutboundRouter: 群里不发出错信息', () => {
     expect(bot.sendMarkdown).toHaveBeenCalledWith(groupTarget, '今天吃小鱼干');
   });
 });
+
+describe('OutboundRouter: 上报每一轮的结果', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  function setupWithListener() {
+    const session = createSession();
+    const bot = createBot(session);
+    const record = createRecord(groupTarget);
+    const manager = { findBySessionId: vi.fn(() => record) } as unknown as SessionManager;
+    const results: unknown[] = [];
+    const outbound = createOutboundHandler(manager, bot, createConfig(), createLogger(), undefined, undefined, (r) => results.push(r));
+    return { outbound, results };
+  }
+
+  it('出错报 ok:false 带错误码，正常结束报 ok:true，STREAM_CLOSED 不报', () => {
+    const { outbound, results } = setupWithListener();
+    const end = (reason: unknown) => outbound.routeSessionEvent({ header: { id: 'sess-qq' } }, { type: 'turn/end', data: { reason } });
+    end({ kind: 'error', error: { code: 'MISSING_CREDENTIAL', message: 'no API key' } });
+    end({ kind: 'completed' });
+    end({ kind: 'error', error: { code: 'STREAM_CLOSED', message: 'x' } });
+    expect(results).toEqual([{ ok: false, code: 'MISSING_CREDENTIAL', message: 'no API key' }, { ok: true }]);
+  });
+});
+

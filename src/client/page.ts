@@ -15,6 +15,7 @@ import {
   type PluginAction,
   type PluginSettings,
   type PluginState,
+  type ReplyIssue,
 } from '../shared/buzbuzz-protocol.ts';
 
 type Loaded =
@@ -103,7 +104,7 @@ function StatusCard({ state, run, onManual }: {
     case 'connecting':
       return h(ConnectingCard, { state, run });
     case 'connected':
-      return h(ConnectedCard, { bot: state.bot, appId: state.appId, run });
+      return h(ConnectedCard, { bot: state.bot, appId: state.appId, issue: state.replyIssue ?? null, run });
     case 'stopped':
       return h('div', { className: 'bbz-card' },
         h(BotHeader, { bot: state.bot, appId: state.appId, online: false }),
@@ -160,11 +161,14 @@ function ConnectingCard({ state, run }: {
   );
 }
 
-function ConnectedCard({ bot, appId, run }: { bot: BotProfile | null; appId: string; run: (a: PluginAction) => Promise<ActionResponse> }): ReactNode {
+function ConnectedCard({ bot, appId, issue, run }: {
+  bot: BotProfile | null; appId: string; issue: ReplyIssue | null; run: (a: PluginAction) => Promise<ActionResponse>;
+}): ReactNode {
   const [confirm, setConfirm] = useState<null | 'change' | 'disconnect'>(null);
   const name = bot?.name ?? '机器人';
   return h('div', { className: 'bbz-card' },
     h(BotHeader, { bot, appId, online: true }),
+    issue ? h('p', { className: 'bbz-error', style: { marginTop: 12 } }, issue.text) : null,
     h('div', { className: 'bbz-row', style: { justifyContent: 'flex-start', marginTop: 12 } },
       h('button', { className: 'bbz-btn', onClick: () => setConfirm('change') }, '更换机器人'),
       h('button', { className: 'bbz-btn bbz-danger', onClick: () => setConfirm('disconnect') }, '断开连接'),

@@ -56,6 +56,10 @@ interface ToolCallRecord {
 /** 不展示给用户的轮次错误码（底层传输/网络错误，对用户无意义，且常被重试兜住） */
 const SILENT_TURN_ERROR_CODES = new Set(['STREAM_CLOSED']);
 
+/** 每一轮回话的结果（插件页据此提醒「没配模型密钥」之类，群里不发报错） */
+export type TurnResult = { ok: true } | { ok: false; code: string; message: string };
+export type TurnResultListener = (result: TurnResult) => void;
+
 /**
  * 出站路由器：持有会话级状态，按事件类型分发到处理器
  */
@@ -79,6 +83,7 @@ class OutboundRouter {
   private readonly logger: Logger;
   private readonly toolsRegistry: ToolsRegistryLike | undefined;
   private readonly deliverer: DeliverablesDelivererLike | undefined;
+  private readonly onTurnResult: TurnResultListener | undefined;
 
   public constructor(
     manager: SessionManager,
@@ -87,7 +92,9 @@ class OutboundRouter {
     logger: Logger,
     toolsRegistry: ToolsRegistryLike | undefined,
     deliverer?: DeliverablesDelivererLike,
+    onTurnResult?: TurnResultListener,
   ) {
+    this.onTurnResult = onTurnResult;
     this.manager = manager;
     this.bot = bot;
     this.config = config;
@@ -273,6 +280,14 @@ class OutboundRouter {
     this.pendingText.delete(sessionId);
 
     const failure = extractTurnError(event.reason);
+    const silent = failure !== undefined && SILENT_TURN_ERROR_CODES.has(failure.code);
+    if (!silent) {
+      try {
+        this.onTurnResult?.(failure === undefined ? { ok: true } : { ok: false, code: failure.code, message: failure.message });
+      } catch (err) {
+        this.logger.warn(`im-buzbuzz: 上报回话结果出错: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
     void (async () => {
       await Promise.all([flushTask, pending]);
       if (failure !== undefined && !SILENT_TURN_ERROR_CODES.has(failure.code)) {
@@ -317,8 +332,9 @@ export function createOutboundHandler(
   logger: Logger,
   toolsRegistry?: ToolsRegistryLike,
   deliverer?: DeliverablesDelivererLike,
+  onTurnResult?: TurnResultListener,
 ): OutboundHandlers {
-  const router = new OutboundRouter(manager, bot, config, logger, toolsRegistry, deliverer);
+  const router = new OutboundRouter(manager, bot, config, logger, toolsRegistry, deliverer, onTurnResult);
   return {
     routeSessionEvent: (session, event) => router.route(session, event),
     routeStreamFrame: (agentId, delta) => router.routeStreamFrame(agentId, delta),
