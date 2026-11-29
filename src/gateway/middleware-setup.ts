@@ -36,8 +36,10 @@ export function setupMiddlewares(
   // 1. 错误兜底（最外层洋葱皮）
   bot.use(errorHandler());
 
-  // 2. 消息过滤：bot 回声 + 消息去重
-  bot.use(messageFilter({ skipSelfEcho: false }));
+  // 2. 消息过滤：机器人发的消息 + 消息去重
+  //    BuzBuzz 照 QQ 不把别的机器人的消息推过来（契约 §1「机器人之间」），这里再挡一道：
+  //    author.bot = true（SDK 的 senderIsBot）一律不理，免得两个机器人互相回话停不下来。
+  bot.use(messageFilter({ skipSelfEcho: true }));
 
   // 3. 访问控制（空名单 = 拒绝所有人，fail-closed）
   bot.use(accessPolicy({
