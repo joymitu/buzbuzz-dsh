@@ -215,6 +215,11 @@ class OutboundRouter {
     if (call === undefined) return;
 
     if (event.error === undefined && !this.config.showToolResults) return;
+    // 群里不发工具报错（群友看不懂、也会露出机器人内部情况），只记日志给创建者在 DSH 里看
+    if (event.error !== undefined && record.replyTarget.scope === 'group') {
+      this.logger.warn(`im-buzbuzz: 群聊里工具 ${call.name} 出错，没发到群里`);
+      return;
+    }
 
     const text = formatToolResult(
       call.name,
@@ -271,7 +276,12 @@ class OutboundRouter {
     void (async () => {
       await Promise.all([flushTask, pending]);
       if (failure !== undefined && !SILENT_TURN_ERROR_CODES.has(failure.code)) {
-        await this.send(record, `⚠️ 本轮异常结束\n\`${failure.code}\`: ${failure.message}`, 'sendTurnEndError');
+        if (record.replyTarget.scope === 'group') {
+          // 群里不发出错提示（比如没配模型密钥）：机器人就当没接话，原因只记日志，创建者在 DSH 里看
+          this.logger.warn(`im-buzbuzz: 群聊这一轮出错，没发到群里：${failure.code}: ${failure.message}`);
+        } else {
+          await this.send(record, `⚠️ 本轮异常结束\n\`${failure.code}\`: ${failure.message}`, 'sendTurnEndError');
+        }
       }
       if (files.length > 0 && this.deliverer !== undefined) {
         await this.deliverer.deliver(record, files);

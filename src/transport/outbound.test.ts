@@ -311,3 +311,42 @@ describe('OutboundRouter: deliverables/presented', () => {
     expect(bot.sendMarkdown).not.toHaveBeenCalled();
   });
 });
+
+describe('OutboundRouter: 群里不发出错信息', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  const failedTurn = {
+    type: 'turn/end',
+    data: { reason: { kind: 'error', error: { code: 'MISSING_CREDENTIAL', message: 'no API key' } } },
+  };
+  const settle = async () => {
+    await vi.advanceTimersByTimeAsync(0);
+    await Promise.resolve();
+    await Promise.resolve();
+  };
+
+  it('群聊：本轮出错（比如没配模型密钥）不发进群', async () => {
+    const { outbound, bot } = setup({ record: createRecord(groupTarget) });
+    outbound.routeSessionEvent({ header: { id: 'sess-qq' } }, failedTurn);
+    await settle();
+    expect(bot.sendMarkdown).not.toHaveBeenCalled();
+  });
+
+  it('私聊：本轮出错照常告诉创建者', async () => {
+    const { outbound, bot } = setup();
+    outbound.routeSessionEvent({ header: { id: 'sess-qq' } }, failedTurn);
+    await settle();
+    expect(bot.sendMarkdown).toHaveBeenCalledWith(c2cTarget, expect.stringContaining('MISSING_CREDENTIAL'));
+  });
+
+  it('群聊：正常回复照发，一字不改', async () => {
+    const { outbound, bot } = setup({ record: createRecord(groupTarget) });
+    outbound.routeSessionEvent({ header: { id: 'sess-qq' } }, {
+      type: 'assistant/message',
+      data: { message: { content: [{ type: 'text', text: '今天吃小鱼干' }] } },
+    });
+    await settle();
+    expect(bot.sendMarkdown).toHaveBeenCalledWith(groupTarget, '今天吃小鱼干');
+  });
+});
