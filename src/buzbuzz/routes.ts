@@ -3,9 +3,11 @@
  *   GET  /buzbuzz/im-buzbuzz/state     插件状态（不含密钥）
  *   POST /buzbuzz/im-buzbuzz/action    刷新二维码 / 手动填写 / 断开 / 更换机器人 / 重试
  *   GET|POST /buzbuzz/im-buzbuzz/settings  人设、群聊方式
+ *   GET|POST /buzbuzz/im-buzbuzz/qq        从 QQ 搬过来（列出 QQ 插件留下的会话 / 接着聊、导入私聊记录）
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { ACTION_PATH, SETTINGS_PATH, STATE_PATH, type PluginAction } from '../shared/buzbuzz-protocol.ts';
+import { ACTION_PATH, QQ_PATH, SETTINGS_PATH, STATE_PATH, type PluginAction, type QqMigrationRequest } from '../shared/buzbuzz-protocol.ts';
+import { qqMigrationView, runQqMigration, type QqMigrateDeps } from './qq-migrate-run.ts';
 import type { PluginController } from './controller.ts';
 import type { PluginStore } from './store.ts';
 
@@ -21,8 +23,9 @@ export interface WebServerLike {
 
 const MAX_BODY_BYTES = 32 * 1024;
 
-export function registerRoutes(webServer: WebServerLike, controller: PluginController, store: PluginStore): () => void {
+export function registerRoutes(webServer: WebServerLike, controller: PluginController, store: PluginStore, migrate?: QqMigrateDeps): () => void {
   const disposers = [
+    ...(migrate ? [webServer.register({ kind: 'exact', path: QQ_PATH, handler: (req, res) => handleQq(req, res, migrate) })] : []),
     webServer.register({ kind: 'exact', path: STATE_PATH, handler: (req, res) => handleState(req, res, controller) }),
     webServer.register({ kind: 'exact', path: ACTION_PATH, handler: (req, res) => handleAction(req, res, controller) }),
     webServer.register({ kind: 'exact', path: SETTINGS_PATH, handler: (req, res) => handleSettings(req, res, store) }),
@@ -102,6 +105,35 @@ async function handleSettings(req: IncomingMessage, res: ServerResponse, store: 
     sendJson(res, 200, { ok: true, settings: saved });
   } catch (err) {
     sendJson(res, 500, { ok: false, error: `保存失败：${err instanceof Error ? err.message : String(err)}` });
+  }
+}
+
+let qqRunning = false;
+
+async function handleQq(req: IncomingMessage, res: ServerResponse, deps: QqMigrateDeps): Promise<void> {
+  if (!trusted(req)) { sendJson(res, 403, { ok: false, error: 'forbidden' }); return; }
+  if (req.method === 'GET') {
+    req.resume();
+    try { sendJson(res, 200, qqMigrationView(deps)); } catch (err) { sendJson(res, 500, { error: err instanceof Error ? err.message : String(err) }); }
+    return;
+  }
+  if (req.method !== 'POST') { sendJson(res, 405, { ok: false, error: 'method not allowed' }); return; }
+  let body: unknown;
+  try { body = await readJsonBody(req); } catch (err) {
+    sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
+    return;
+  }
+  const b = (body ?? {}) as Record<string, unknown>;
+  if (typeof b.sessionId !== 'string') { sendJson(res, 400, { ok: false, error: '缺少会话' }); return; }
+  if (qqRunning) { sendJson(res, 409, { ok: false, error: '正在搬，稍等' }); return; }
+  qqRunning = true;
+  try {
+    const r = await runQqMigration(deps, { sessionId: b.sessionId, inherit: b.inherit === true, importHistory: b.importHistory === true } satisfies QqMigrationRequest);
+    sendJson(res, r.ok ? 200 : 400, r);
+  } catch (err) {
+    sendJson(res, 500, { ok: false, error: err instanceof Error ? err.message : String(err) });
+  } finally {
+    qqRunning = false;
   }
 }
 

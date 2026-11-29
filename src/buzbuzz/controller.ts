@@ -121,6 +121,22 @@ export class PluginController {
     }
   }
 
+  /**
+   * 停掉连接 → 做 fn → 再连上。改会话对应关系（从 QQ 接着聊）时用：
+   * 正在跑的会话会把旧的对应关系写回 model-prefs.json，所以先停、改完再起，新会话管理器会读到新的。
+   */
+  async withGatewayPaused<T>(fn: () => Promise<T> | T): Promise<T> {
+    const creds = this.opts.store.readCredentials();
+    this.clearRestartTimer();
+    ++this.generation;
+    await this.stopCurrentGateway();
+    try {
+      return await fn();
+    } finally {
+      if (creds && !this.disposed) this.connect(creds);
+    }
+  }
+
   async dispose(): Promise<void> {
     this.disposed = true;
     this.clearRestartTimer();

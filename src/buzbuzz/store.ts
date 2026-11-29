@@ -16,6 +16,7 @@ import {
   type BotProfile,
   type GroupMode,
   type PluginSettings,
+  type QqMigrationRecord,
 } from '../shared/buzbuzz-protocol.ts';
 
 export interface StoredCredentials {
@@ -30,11 +31,13 @@ export interface StoredCredentials {
 export class PluginStore {
   readonly credentialsPath: string;
   readonly settingsPath: string;
+  readonly migrationPath: string;
   private settingsCache: { mtimeKey: string; value: PluginSettings } | null = null;
 
   constructor(private readonly home: string) {
     this.credentialsPath = resolve(home, 'credentials.json');
     this.settingsPath = resolve(home, 'settings.json');
+    this.migrationPath = resolve(home, 'qq-migration.json');
   }
 
   readCredentials(): StoredCredentials | null {
@@ -99,6 +102,25 @@ export class PluginStore {
     } catch {
       return null;
     }
+  }
+
+  /** 从 QQ 搬过来做过什么（接着聊哪段、导入过哪些），免得重复导入 */
+  readMigration(): QqMigrationRecord {
+    const raw = this.readJson(this.migrationPath);
+    const r = raw !== null && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+    const out: QqMigrationRecord = { imported: [] };
+    const inh = r.inheritedDm as Record<string, unknown> | undefined;
+    if (inh && typeof inh.sessionId === 'string' && typeof inh.at === 'number') out.inheritedDm = { sessionId: inh.sessionId, at: inh.at };
+    if (Array.isArray(r.imported)) {
+      for (const x of r.imported as Array<Record<string, unknown>>) {
+        if (x && typeof x.sessionId === 'string' && typeof x.count === 'number' && typeof x.at === 'number') out.imported.push({ sessionId: x.sessionId, count: x.count, at: x.at });
+      }
+    }
+    return out;
+  }
+
+  writeMigration(record: QqMigrationRecord): void {
+    this.writeJson(this.migrationPath, record, false);
   }
 
   private writeJson(path: string, value: unknown, secret: boolean): void {

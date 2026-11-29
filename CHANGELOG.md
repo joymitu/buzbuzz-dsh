@@ -1,5 +1,11 @@
 # 更新记录
 
+## 0.2.0（2026-11-30）
+
+- 新增「从 QQ 搬过来」：同一台电脑上用过 DSH 的 QQ 机器人插件的话，可以让机器人在 BuzBuzz 私聊里接着 QQ 上的对话聊（记得以前聊过的），并把 QQ 私聊记录导进 BuzBuzz（保留原来的时间）。群聊记录不导。
+- 读 DSH 会话文件时逐帧解 zstd（DSH 自带的 Node 24 一次只解第一帧）。
+- README：补全开始之前、在 BuzBuzz 上怎么用、常见问题。
+
 ## 0.1.0（2026-11-30）
 
 - 基于 [tencent-connect/dsh-qqbot](https://github.com/tencent-connect/dsh-qqbot) 0.5.5（MIT）改成 BuzBuzz 版：连接 BuzBuzz、扫码绑定自己写、凭据和设置存在 `~/.dsh-buzbuzz/`。

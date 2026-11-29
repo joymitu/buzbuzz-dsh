@@ -7,6 +7,7 @@ import {
   ACTION_PATH,
   DEFAULT_SETTINGS,
   PERSONA_MAX,
+  QQ_PATH,
   SETTINGS_PATH,
   STATE_PATH,
   type ActionResponse,
@@ -14,6 +15,9 @@ import {
   type PluginAction,
   type PluginSettings,
   type PluginState,
+  type QqMigrationResult,
+  type QqMigrationView,
+  type QqSessionView,
   type ReplyIssue,
 } from '../shared/buzbuzz-protocol.ts';
 
@@ -87,6 +91,114 @@ export function BuzBuzzPanel(): ReactNode {
       })
       : h(StatusCard, { state, run, onManual: () => setManual(true) }),
     state.phase === 'binding' ? null : h(SettingsCard),
+    state.phase === 'connected' ? h(QqMigrationCard) : null,
+  );
+}
+
+// ── 从 QQ 搬过来（只有这台电脑上用过 DSH 的 QQ 机器人插件才显示） ──
+
+function fmtDate(ms: number | null | undefined): string {
+  if (!ms) return '未知';
+  const d = new Date(ms);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function QqMigrationCard(): ReactNode {
+  const [view, setView] = useState<QqMigrationView | null>(null);
+  const [pick, setPick] = useState<string | null>(null);
+  const [inherit, setInherit] = useState(true);
+  const [importHistory, setImportHistory] = useState(true);
+  const [status, setStatus] = useState<{ kind: 'idle' } | { kind: 'running' } | { kind: 'done'; text: string } | { kind: 'error'; text: string }>({ kind: 'idle' });
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch(QQ_PATH, { cache: 'no-store' });
+      if (!res.ok) return;
+      const v = (await res.json()) as QqMigrationView;
+      setView(v);
+      const dms = v.sessions.filter((s) => s.kind === 'c2c' && s.found);
+      setPick((cur) => cur ?? dms[0]?.sessionId ?? null);
+    } catch { /* 插件没这个接口：不显示 */ }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+
+  if (!view || !view.available) return null;
+  const dms = view.sessions.filter((s) => s.kind === 'c2c' && s.found);
+  const groups = view.sessions.filter((s) => s.kind === 'group');
+  const imported = new Set(view.record.imported.map((x) => x.sessionId));
+  const picked = dms.find((s) => s.sessionId === pick) ?? null;
+  const alreadyImported = picked ? imported.has(picked.sessionId) : false;
+  const wantImport = importHistory && !alreadyImported && view.canRead;
+
+  const start = async (): Promise<void> => {
+    if (!picked) return;
+    setStatus({ kind: 'running' });
+    try {
+      const res = await fetch(QQ_PATH, { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ sessionId: picked.sessionId, inherit, importHistory: wantImport }) });
+      const r = (await res.json().catch(() => null)) as QqMigrationResult | null;
+      if (!r || !r.ok) { setStatus({ kind: 'error', text: r?.error ?? `失败了（${res.status}）` }); void load(); return; }
+      const parts: string[] = [];
+      if (r.imported !== undefined) parts.push(`导入了 ${r.imported} 条聊天记录${r.skipped ? `（${r.skipped} 条空的或太长，跳过了）` : ''}，去 BuzBuzz 私聊里看看`);
+      if (r.inherited) parts.push('机器人在 BuzBuzz 私聊里会接着 QQ 上的对话聊，记得以前聊过的内容');
+      setStatus({ kind: 'done', text: parts.join('；') });
+      void load();
+    } catch (err) {
+      setStatus({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+    }
+  };
+
+  const describe = (s: QqSessionView): string => {
+    const bits = [`QQ 用户 …${s.peerTail}`, `最后聊天 ${fmtDate(s.lastActive)}`];
+    if (s.userCount !== undefined) bits.push(`你说了 ${s.userCount} 句、机器人回了 ${s.botCount ?? 0} 句`);
+    return bits.join(' · ');
+  };
+
+  return h('div', { className: 'bbz-card' },
+    h('p', { className: 'bbz-section-title' }, '从 QQ 搬过来'),
+    h('p', { className: 'bbz-small', style: { marginTop: 0 } },
+      '这台电脑上的 DeepSeek Harness 以前在 QQ 上养过机器人。可以让它在 BuzBuzz 私聊里接着 QQ 上的对话聊，还能把 QQ 私聊记录导进 BuzBuzz。'),
+    dms.length === 0
+      ? h('p', { className: 'bbz-hint' }, '没找到 QQ 私聊的记录文件。')
+      : h('div', null,
+        h('span', { className: 'bbz-label' }, '选你和机器人在 QQ 上的那段私聊'),
+        ...dms.map((s) => h('label', { key: s.sessionId, className: 'bbz-choice' },
+          h('input', { type: 'radio', name: 'bbz-qq-session', checked: pick === s.sessionId, onChange: () => setPick(s.sessionId) }),
+          h('span', null,
+            h('span', null, s.lastUserText ? `「${s.lastUserText}」` : '（没读出内容）'),
+            imported.has(s.sessionId) ? h('span', { className: 'bbz-badge', style: { marginLeft: 6 } }, '已导入') : null,
+            view.record.inheritedDm?.sessionId === s.sessionId ? h('span', { className: 'bbz-badge bbz-badge-on', style: { marginLeft: 6 } }, '正在接着聊') : null,
+            h('br'),
+            h('span', { className: 'bbz-small' }, describe(s)),
+          ),
+        )),
+        h('div', { style: { marginTop: 8 } },
+          h('label', { className: 'bbz-choice' },
+            h('input', { type: 'checkbox', checked: inherit, onChange: (e: { target: { checked: boolean } }) => setInherit(e.target.checked) }),
+            h('span', null, h('span', null, '接着这段对话聊'), h('br'),
+              h('span', { className: 'bbz-small' }, '机器人记得在 QQ 上聊过的内容；BuzBuzz 私聊里之前的对话它就不记得了'))),
+          h('label', { className: 'bbz-choice' },
+            h('input', { type: 'checkbox', checked: wantImport, disabled: alreadyImported || !view.canRead,
+              onChange: (e: { target: { checked: boolean } }) => setImportHistory(e.target.checked) }),
+            h('span', null, h('span', null, '把聊天记录导进 BuzBuzz 私聊'), h('br'),
+              h('span', { className: 'bbz-small' },
+                alreadyImported ? '这段已经导入过了'
+                  : !view.canRead ? '当前 DeepSeek Harness 版本读不出聊天记录，升级后再试'
+                    : '只导文字，保留原来的时间；图片、文件不导'))),
+        ),
+        !view.ready ? h('p', { className: 'bbz-error' }, '不知道你在 BuzBuzz 上是谁：点上面的「更换机器人」重新扫码连接一次再来。') : null,
+        status.kind === 'done' ? h('p', { className: 'bbz-hint' }, status.text) : null,
+        status.kind === 'error' ? h('p', { className: 'bbz-error' }, status.text) : null,
+        h('div', { className: 'bbz-actions' },
+          h('button', { className: 'bbz-btn bbz-primary', disabled: !picked || !view.ready || status.kind === 'running' || (!inherit && !wantImport),
+            onClick: () => void start() }, status.kind === 'running' ? '正在搬…' : '开始'),
+        ),
+      ),
+    groups.length > 0
+      ? h('p', { className: 'bbz-small', style: { marginTop: 12 } },
+        `还找到 ${groups.length} 个 QQ 群的对话。群聊记录里是别人说的话，不导进 BuzBuzz；机器人进了 BuzBuzz 的群以后会从头认识大家。`)
+      : null,
   );
 }
 

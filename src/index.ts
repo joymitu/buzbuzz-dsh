@@ -110,7 +110,7 @@ export function apply(ctx: Context, config: ImQQBotConfig): void {
   c.inject(['webServer'], (scoped) => {
     const webServer = (scoped as unknown as { webServer?: unknown }).webServer as WebServerLike | undefined;
     if (webServer === undefined || typeof webServer.register !== 'function') return;
-    const dispose = registerRoutes(webServer, ctl, store);
+    const dispose = registerRoutes(webServer, ctl, store, { store, controller: ctl, botApiBase: botApiBase(), userAgent });
     (scoped as ScopedCtx).effect(() => dispose, 'im-buzbuzz.routes');
   });
 
