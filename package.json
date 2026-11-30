@@ -1,6 +1,6 @@
 {
   "name": "dsh-buzbuzz",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "description": "在 BuzBuzz 私聊和群聊里养你的 DeepSeek Harness 机器人。 Chat with your DeepSeek Harness bot in BuzBuzz private and group chats.",
   "type": "module",
   "main": "./lib/index.js",

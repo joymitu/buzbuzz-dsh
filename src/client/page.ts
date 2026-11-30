@@ -295,7 +295,7 @@ function BotHeader({ bot, appId, online }: { bot: BotProfile | null; appId: stri
         h('span', { className: `bbz-badge${online ? ' bbz-badge-on' : ''}` }, online ? '在线' : '离线'),
       ),
       h('p', { className: 'bbz-small', style: { marginTop: 2 } },
-        [online ? '已连接到 BuzBuzz' : 'BuzBuzz 机器人', bot?.ownerName ? `创建者：${bot.ownerName}` : `编号 ${appId}`].join(' · ')),
+        [online ? '已连接到 BuzBuzz' : 'BuzBuzz 机器人', `编号 ${appId}`, bot?.ownerName ? `创建者：${bot.ownerName}` : null].filter(Boolean).join(' · ')),
     ),
   );
 }
