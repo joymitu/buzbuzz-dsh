@@ -11,6 +11,16 @@ export const ACTION_PATH = `${ROUTE_BASE}/action`;
 export const SETTINGS_PATH = `${ROUTE_BASE}/settings`;
 /** 导入原来的聊天记录：POST 一批（设置页解析好、分好批），宿主转交 BuzBuzz */
 export const IMPORT_PATH = `${ROUTE_BASE}/import`;
+/** 插件更新：GET 看有没有新版，POST 点「更新」 */
+export const UPDATE_PATH = `${ROUTE_BASE}/update`;
+
+/** 插件更新状态：idle 没新版 / available 有新版 / updating 正在装 / done 装好了等重启 / error 没装上 */
+export interface UpdateInfo {
+  current: string;
+  latest: string | null;
+  status: 'idle' | 'available' | 'updating' | 'done' | 'error';
+  error?: string;
+}
 
 /** 机器人资料（BuzBuzz 下发，插件里不能改） */
 export interface BotProfile {

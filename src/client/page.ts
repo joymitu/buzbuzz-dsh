@@ -10,12 +10,14 @@ import {
   IMPORT_PATH,
   SETTINGS_PATH,
   STATE_PATH,
+  UPDATE_PATH,
   type ActionResponse,
   type BotProfile,
   type PluginAction,
   type PluginSettings,
   type PluginState,
   type ImportBatchResult,
+  type UpdateInfo,
   type ReplyIssue,
 } from '../shared/buzbuzz-protocol.ts';
 import { IMPORT_FILE_MAX, importBatches, importPrompt, parseChatExport, type ParseResult } from '../shared/chat-import.ts';
@@ -81,6 +83,7 @@ export function BuzBuzzPanel(): ReactNode {
   const state = loaded.state;
   const showManual = manual && (state.phase === 'binding' || state.phase === 'stopped');
   return h('div', { className: 'bbz-wrap' },
+    h(UpdateBanner),
     showManual
       ? h(ManualForm, {
         onDone: () => setManual(false),
@@ -91,6 +94,38 @@ export function BuzBuzzPanel(): ReactNode {
       : h(StatusCard, { state, run, onManual: () => setManual(true) }),
     state.phase === 'binding' ? null : h(SettingsCard),
     state.phase === 'connected' ? h(ImportCard, { botName: state.bot?.name ?? '机器人' }) : null,
+  );
+}
+
+// ── 插件有新版本：提示，点一下用 DSH 自己的命令更新，装完重启 DSH 生效 ──
+
+function UpdateBanner(): ReactNode {
+  const [info, setInfo] = useState<UpdateInfo | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () => fetch(UPDATE_PATH, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((v) => { if (alive && v) setInfo(v as UpdateInfo); }).catch(() => {});
+    void load();
+    const t = setInterval(load, 10 * 60_000);
+    return () => { alive = false; clearInterval(t); };
+  }, []);
+  if (!info || info.status === 'idle' || !info.latest) return null;
+  const update = async (): Promise<void> => {
+    setInfo({ ...info, status: 'updating' });
+    try {
+      const r = await fetch(UPDATE_PATH, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+      setInfo((await r.json()) as UpdateInfo);
+    } catch (err) {
+      setInfo({ ...info, status: 'error', error: err instanceof Error ? err.message : String(err) });
+    }
+  };
+  return h('div', { className: 'bbz-card bbz-update' },
+    info.status === 'done'
+      ? h('p', { className: 'bbz-hint' }, `已更新到 ${info.latest}，重启 DeepSeek Harness 后生效。`)
+      : h('div', { className: 'bbz-row' },
+        h('span', { className: 'bbz-hint', style: { flex: 1 } }, `BuzBuzz 插件有新版本 ${info.latest}（现在是 ${info.current}）`),
+        h('button', { className: 'bbz-btn bbz-primary', disabled: info.status === 'updating', onClick: () => void update() },
+          info.status === 'updating' ? '更新中…' : '更新')),
+    info.status === 'error' && info.error ? h('p', { className: 'bbz-error' }, info.error) : null,
   );
 }
 

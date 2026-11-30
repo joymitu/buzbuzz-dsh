@@ -1,0 +1,127 @@
+/**
+ * 插件自己检查更新（用户 2026-11-30：用户一直装着旧版不行，有新版时提示，点一下自动更新）。
+ *
+ * - 开机后、之后每 6 小时查一次 npm 上 dsh-buzbuzz 的最新版本，比现在装的新就在插件页上方提示。
+ * - 点「更新」：调用 DeepSeek Harness 自己的装插件命令 `dsh plugin --profile <配置名> add dsh-buzbuzz@<新版本>`，
+ *   跟用户在 DSH「插件」里装是同一条路。装完要重启 DSH 才生效（插件代码已经加载进内存，做不到不重启就换）。
+ * - 只装 dsh-buzbuzz 自己、只装 npm 上查到的那个确切版本。
+ * - 找不到 DSH 的命令（比如开发时直接从源码跑），就提示用户去 DSH「插件」里更新。
+ */
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
+import type { UpdateInfo } from '../shared/buzbuzz-protocol.ts';
+import { PLUGIN_ROOT, PLUGIN_VERSION } from '../shared/utils.ts';
+import type { Logger } from '../types.ts';
+
+const PACKAGE = 'dsh-buzbuzz';
+const REGISTRY = 'https://registry.npmjs.org';
+const CHECK_EVERY_MS = 6 * 3600_000;
+
+/** a > b ？（只比 x.y.z，预发布版本不算新） */
+export function newerVersion(a: string, b: string): boolean {
+  const parse = (v: string) => (/^(\d+)\.(\d+)\.(\d+)$/.exec(v.trim()) ?? []).slice(1).map(Number);
+  const x = parse(a), y = parse(b);
+  if (x.length !== 3 || y.length !== 3) return false;
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i]! > y[i]!;
+  return false;
+}
+
+/**
+ * 装在哪个 DSH 配置里：插件目录是 <DSH_HOME>/profiles/<配置名>/node_modules/dsh-buzbuzz。
+ * 不是这个结构（从源码跑、npm link）返回 null。
+ */
+export function profileOf(pluginRoot: string): { home: string; profile: string } | null {
+  const nm = dirname(pluginRoot);
+  if (basename(nm) !== 'node_modules') return null;
+  const profileDir = dirname(nm);
+  const profilesDir = dirname(profileDir);
+  if (basename(profilesDir) !== 'profiles') return null;
+  return { home: dirname(profilesDir), profile: basename(profileDir) };
+}
+
+/** DSH 的命令行：跟跑插件的 Node 在同一个安装目录里（resources/runtime/primary-runtime/dependencies/node/bin/node → resources/runtime/cli/bin/dsh） */
+export function dshCli(execPath: string = process.execPath, platform: NodeJS.Platform = process.platform): string | null {
+  const runtime = resolve(dirname(execPath), '..', '..', '..', '..');   // …/resources/runtime
+  const cli = join(runtime, 'cli', 'bin', platform === 'win32' ? 'dsh.cmd' : 'dsh');
+  return existsSync(cli) ? cli : null;
+}
+
+export class PluginUpdater {
+  private info: UpdateInfo = { current: PLUGIN_VERSION, latest: null, status: 'idle' };
+  private timer: ReturnType<typeof setInterval> | null = null;
+
+  constructor(private readonly logger: Logger, private readonly fetchFn: typeof fetch = fetch) {}
+
+  start(): void {
+    void this.check();
+    this.timer = setInterval(() => void this.check(), CHECK_EVERY_MS);
+    (this.timer as { unref?: () => void }).unref?.();
+  }
+
+  stop(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+  }
+
+  get(): UpdateInfo {
+    return this.info;
+  }
+
+  async check(): Promise<void> {
+    if (this.info.status === 'updating' || this.info.status === 'done') return;
+    try {
+      const res = await this.fetchFn(`${REGISTRY}/${PACKAGE}/latest`, { headers: { accept: 'application/json' } });
+      if (!res.ok) return;
+      const body = (await res.json()) as { version?: unknown };
+      if (typeof body.version !== 'string') return;
+      const latest = body.version;
+      this.info = { ...this.info, latest, status: newerVersion(latest, PLUGIN_VERSION) ? 'available' : 'idle', error: undefined };
+    } catch (err) {
+      this.logger.debug?.(`im-buzbuzz: 检查更新失败：${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  /** 点「更新」：用 DSH 自己的命令装新版；装完提示重启 */
+  async update(): Promise<UpdateInfo> {
+    const latest = this.info.latest;
+    if (this.info.status !== 'available' && this.info.status !== 'error') return this.info;
+    if (!latest || !newerVersion(latest, PLUGIN_VERSION)) return this.info;
+    const where = profileOf(PLUGIN_ROOT);
+    const cli = dshCli();
+    // Windows 上经 shell 跑，配置名、版本号只放行简单字符
+    if (!where || !cli || !/^[A-Za-z0-9._-]+$/.test(where.profile) || !/^\d+\.\d+\.\d+$/.test(latest)) {
+      this.info = { ...this.info, status: 'error', error: '这里没法自动更新，请在 DeepSeek Harness 的「插件」里更新 BuzBuzz 插件' };
+      return this.info;
+    }
+    this.info = { ...this.info, status: 'updating', error: undefined };
+    const result = await run(cli, ['plugin', '--profile', where.profile, 'add', `${PACKAGE}@${latest}`], { ...process.env, DSH_HOME: where.home });
+    if (result.ok) {
+      this.logger.info(`im-buzbuzz: 已更新到 ${latest}，重启 DeepSeek Harness 后生效`);
+      this.info = { ...this.info, status: 'done' };
+    } else {
+      this.logger.warn(`im-buzbuzz: 自动更新失败：${result.output.slice(-500)}`);
+      this.info = { ...this.info, status: 'error', error: '更新没成功，请在 DeepSeek Harness 的「插件」里更新 BuzBuzz 插件' };
+    }
+    return this.info;
+  }
+}
+
+function run(cmd: string, args: string[], env: NodeJS.ProcessEnv): Promise<{ ok: boolean; output: string }> {
+  return new Promise((resolveRun) => {
+    let output = '';
+    let child;
+    try {
+      // Windows 上 .cmd 要经 shell 跑；参数都是自己拼的（配置名、包名、版本号），不含用户输入
+      child = spawn(cmd, args, { env, shell: process.platform === 'win32', windowsHide: true });
+    } catch (err) {
+      resolveRun({ ok: false, output: err instanceof Error ? err.message : String(err) });
+      return;
+    }
+    const timer = setTimeout(() => { child.kill(); }, 5 * 60_000);
+    child.stdout?.on('data', (d: Buffer) => { output += d.toString(); });
+    child.stderr?.on('data', (d: Buffer) => { output += d.toString(); });
+    child.on('error', (err: Error) => { clearTimeout(timer); resolveRun({ ok: false, output: output + err.message }); });
+    child.on('close', (code: number | null) => { clearTimeout(timer); resolveRun({ ok: code === 0, output }); });
+  });
+}

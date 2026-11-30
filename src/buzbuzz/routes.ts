@@ -4,9 +4,11 @@
  *   POST /buzbuzz/im-buzbuzz/action    刷新二维码 / 手动填写 / 断开 / 更换机器人 / 重试
  *   GET|POST /buzbuzz/im-buzbuzz/settings  人设、群聊方式
  *   POST /buzbuzz/im-buzbuzz/import        导入原来的聊天记录（设置页解析好的一批，转交 BuzBuzz）
+ *   GET|POST /buzbuzz/im-buzbuzz/update    插件有没有新版 / 点「更新」
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { ACTION_PATH, IMPORT_PATH, SETTINGS_PATH, STATE_PATH, type PluginAction } from '../shared/buzbuzz-protocol.ts';
+import { ACTION_PATH, IMPORT_PATH, SETTINGS_PATH, STATE_PATH, UPDATE_PATH, type PluginAction } from '../shared/buzbuzz-protocol.ts';
+import type { PluginUpdater } from './updater.ts';
 import type { ImportedHistory } from './imported-history.ts';
 import type { PluginController } from './controller.ts';
 import type { PluginStore } from './store.ts';
@@ -25,8 +27,9 @@ const MAX_BODY_BYTES = 32 * 1024;
 /** 导入一批：设置页按约 400KB 分批，留点余量 */
 const MAX_IMPORT_BYTES = 1024 * 1024;
 
-export function registerRoutes(webServer: WebServerLike, controller: PluginController, store: PluginStore, history?: ImportedHistory): () => void {
+export function registerRoutes(webServer: WebServerLike, controller: PluginController, store: PluginStore, history?: ImportedHistory, updater?: PluginUpdater): () => void {
   const disposers = [
+    ...(updater ? [webServer.register({ kind: 'exact', path: UPDATE_PATH, handler: (req, res) => handleUpdate(req, res, updater) })] : []),
     ...(history ? [webServer.register({ kind: 'exact', path: IMPORT_PATH, handler: (req, res) => handleImport(req, res, history) })] : []),
     webServer.register({ kind: 'exact', path: STATE_PATH, handler: (req, res) => handleState(req, res, controller) }),
     webServer.register({ kind: 'exact', path: ACTION_PATH, handler: (req, res) => handleAction(req, res, controller) }),
@@ -108,6 +111,14 @@ async function handleSettings(req: IncomingMessage, res: ServerResponse, store: 
   } catch (err) {
     sendJson(res, 500, { ok: false, error: `保存失败：${err instanceof Error ? err.message : String(err)}` });
   }
+}
+
+async function handleUpdate(req: IncomingMessage, res: ServerResponse, updater: PluginUpdater): Promise<void> {
+  if (!trusted(req)) { sendJson(res, 403, { error: 'forbidden' }); return; }
+  req.resume();
+  if (req.method === 'GET') { sendJson(res, 200, updater.get()); return; }
+  if (req.method !== 'POST') { sendJson(res, 405, { error: 'method not allowed' }); return; }
+  sendJson(res, 200, await updater.update());
 }
 
 let importing = false;

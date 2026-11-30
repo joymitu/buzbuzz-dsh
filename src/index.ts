@@ -19,6 +19,7 @@ import { registerRoutes, type WebServerLike } from './buzbuzz/routes.ts';
 import { bindApiBase, botApiBase } from './buzbuzz/site.ts';
 import { PluginStore, scopePrompt } from './buzbuzz/store.ts';
 import { ImportedHistory } from './buzbuzz/imported-history.ts';
+import { PluginUpdater } from './buzbuzz/updater.ts';
 import { createVerifier } from './buzbuzz/verify.ts';
 import { clickableLink, isDesktopHost } from './setup/presenters.ts';
 import { renderQrSvgDataUrl } from './setup/qr-svg.ts';
@@ -59,6 +60,8 @@ export function apply(ctx: Context, config: ImQQBotConfig): void {
 
   // 导入的聊天记录：私聊提示词里带上，机器人记得以前聊过什么
   const history = new ImportedHistory({ store, botApiBase: botApiBase(), userAgent, logger });
+  // 有新版时插件页提示，点一下用 DSH 自己的命令更新
+  const updater = new PluginUpdater(logger);
 
   const runtime: NonNullable<ImQQBotConfig['runtime']> = {
     scopePrompt: (scope) => scopePrompt(store.readSettings(), scope, scope === 'c2c' ? history.prompt() : undefined),
@@ -115,13 +118,14 @@ export function apply(ctx: Context, config: ImQQBotConfig): void {
   c.inject(['webServer'], (scoped) => {
     const webServer = (scoped as unknown as { webServer?: unknown }).webServer as WebServerLike | undefined;
     if (webServer === undefined || typeof webServer.register !== 'function') return;
-    const dispose = registerRoutes(webServer, ctl, store, history);
+    const dispose = registerRoutes(webServer, ctl, store, history, updater);
     (scoped as ScopedCtx).effect(() => dispose, 'im-buzbuzz.routes');
   });
 
   // 生命周期：插件卸载时停掉绑定轮询和连接
   c.effect(() => {
     ctl.start();
-    return () => ctl.dispose();
+    updater.start();
+    return () => { updater.stop(); return ctl.dispose(); };
   }, 'im-buzbuzz.controller');
 }
