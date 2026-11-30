@@ -1,6 +1,6 @@
 /**
- * 导入原来的聊天记录（docs/机器人-后端契约.md §5.6.1）：用户自己用 AI 按提示词把聊天记录整理成规定格式的 JSON，
- * 这里解析、校验，再分批交给后端。我们不帮用户导出、不读用户电脑上的东西（用户 2026-11-30）。
+ * 导入原来的聊天记录（docs/机器人-后端契约.md §5.6.1）：用户把提示词发给自己电脑上的 DeepSeek Harness，让它从自己的会话记录里
+ * 打包成规定格式的 JSON；这里解析、校验，再分批交给后端。BuzBuzz 和插件不读用户电脑上的东西（用户 2026-11-30）。
  *
  * 格式 buzbuzz-chat-v1：
  *   { "format": "buzbuzz-chat-v1", "messages": [ { "time": "2025-03-09 21:14", "from": "me" | "bot", "text": "…" } ] }
@@ -16,27 +16,25 @@ export const IMPORT_TEXT_MAX = 4000;
 export const IMPORT_FILE_MAX = 10 * 1024 * 1024;
 
 /**
- * 给用户复制去让 AI 整理聊天记录的提示词（用户 2026-11-30：要说清楚是跟哪个机器人的记录、谁是谁，不能提原来是哪个聊天软件）。
- * botName：这个机器人在 BuzBuzz 上的名字；它在原来记录里的名字可能不一样，所以留空让用户自己填。
+ * 给用户复制、发给他自己电脑上的 DeepSeek Harness 的提示词（用户 2026-11-30）：让 DSH 自己从它的会话记录里
+ * 找出以前在别的聊天软件里和用户的私聊，打包成 buzbuzz-chat-v1 存到桌面；用户再在这里选这个文件导入。
+ * BuzBuzz 和插件都不读用户电脑上的东西，是用户让自己的 DSH 去做。不能提原来是哪个聊天软件。
+ * DSH 的存法（会话 zstd 多帧、事件字段）照 DeepSeek Harness 现在的版本写，它改了这里要跟着改。
  */
 export function importPrompt(botName: string): string {
-  return `我以前一直在和一个 AI 聊天机器人私聊，现在要把我们的聊天记录搬到 BuzBuzz 上，它在 BuzBuzz 上叫「${botName}」。请帮我把下面的聊天记录整理成固定格式。
+  const file = `${botName.replace(/[\\/:*?"<>|]/g, '').trim() || '机器人'}-聊天记录.json`;
+  return `请帮我把你以前在别的聊天软件里和我的私聊记录找出来，打包成一个文件，我要导入到 BuzBuzz。只读文件，不要改动或删除任何东西。
 
-聊天记录里：
-- 机器人显示的名字是：（填它在记录里的名字）
-- 我显示的名字是：（填你在记录里的名字）
-
-请整理成下面这种 JSON，只输出 JSON，不要加任何解释：
-{"format":"${CHAT_FORMAT}","messages":[{"time":"2025-03-09 21:14","from":"me","text":"今天好累"},{"time":"2025-03-09 21:15","from":"bot","text":"怎么啦"}]}
-
-要求：
-1. 我说的话 from 写 me，机器人说的话 from 写 bot；记录里如果有别人说的话，不要放进来；
-2. 按时间从早到晚排，time 写成「年-月-日 时:分」；记录里只有时间没写日期的，按上下文推算日期；
-3. text 照原文抄，一个字都不要改，换行写成 \\n；图片、表情包写成 [图片]；
-4. 记录太长、一次写不完的话，写到某条消息结束为止，告诉我写到了哪一条，我再让你接着写。
-
-聊天记录：
-（把聊天记录粘贴在这里，或者作为文件发给 AI）`;
+1. 找会话：在我的用户目录下，找名字以 .dsh- 开头的聊天插件数据文件夹（不要用 .dsh-buzbuzz），里面的 model-prefs.json 的 sessionIds 记着每段聊天对应的会话 id，键里带「:c2c:」的是私聊。会话文件在 DeepSeek Harness 的数据目录（默认是我用户目录下的 .dsh）里：sessions/<任意文件夹>/<会话 id>/session.v4.jsonl.zstd。
+2. 私聊如果不止一段，先别打包，把每段的最后聊天时间和开头两句列给我，等我说是哪一段。
+3. 读会话：这个文件是好几段 zstd 压缩数据接在一起的，要按 zstd 帧头（28 b5 2f fd）切开、一段段解压再拼起来（Node 的 zlib.zstdDecompressSync 一次只解第一段）。解出来每行是一个 JSON 事件：
+   - type 是 "user/message" 并且 data.source.kind 是 "user" 的，是我说的话，文字在 data.content；以 <system-reminder> 开头的不算；
+   - type 是 "assistant/message" 并且 data.message.role 是 "assistant" 的，是你说的话，文字在 data.message.content；同一个 data.turn 里的几段合成一条；
+   - content 可能是字符串，也可能是一组 {"type":"text","text":"…"}，只取文字；
+   - 时间用事件的 time（毫秒时间戳）。
+4. 整理成这样的 JSON：{"format":"${CHAT_FORMAT}","messages":[{"time":1741526040000,"from":"me","text":"今天好累"},{"time":1741526100000,"from":"bot","text":"怎么啦"}]}
+   我说的 from 写 me，你说的写 bot；按时间从早到晚排；text 照原文，一个字都不要改。
+5. 存到桌面，文件名「${file}」；超过 10MB 就按时间分成几个文件。做完告诉我文件在哪、一共多少条。`;
 }
 
 /** 交给后端的一条（契约 §5.6.1 的请求格式） */

@@ -94,7 +94,7 @@ export function BuzBuzzPanel(): ReactNode {
   );
 }
 
-// ── 导入原来的聊天记录（用户 2026-11-30：给提示词让用户自己用 AI 整理成规定格式，我们只解析；BuzBuzz 网页「机器人管理」里有一样的入口） ──
+// ── 导入原来的聊天记录（用户 2026-11-30：给提示词让用户发给自己的 DSH，DSH 从自己的会话记录里打包成文件；我们只解析；BuzBuzz 网页「机器人管理」里有一样的入口） ──
 
 /** 机器人记得最近多少条（跟 imported-history.ts REMEMBER、网页导入弹窗一致） */
 const REMEMBER = 300;
@@ -149,14 +149,14 @@ function ImportCard({ botName }: { botName: string }): ReactNode {
     h('p', { className: 'bbz-section-title' }, '导入原来的聊天记录'),
     h('p', { className: 'bbz-hint' }, `把你以前和「${botName}」的私聊记录搬过来：聊天记录会出现在 BuzBuzz 的私聊里，机器人也会记得这些对话。`),
     h('div', { className: 'bbz-field' },
-      h('span', { className: 'bbz-label' }, '1. 复制提示词，和原来的聊天记录一起发给 AI（比如 DeepSeek），让它整理好'),
+      h('span', { className: 'bbz-label' }, '1. 复制提示词，在你电脑上的 DeepSeek Harness 里新建一个对话发给它，它会找出你们以前的私聊，打包成文件存到桌面'),
       h('textarea', { className: 'bbz-textarea bbz-textarea-sm', readOnly: true, value: importPrompt(botName) }),
       h('div', { className: 'bbz-row', style: { justifyContent: 'flex-start' } },
         h('button', { className: 'bbz-btn', onClick: () => void copyText(importPrompt(botName)).then((ok) => setCopied(ok ? '已复制' : '复制失败，请手动选中复制')) }, '复制提示词'),
         copied ? h('span', { className: 'bbz-small' }, copied) : null),
     ),
     h('div', { className: 'bbz-field' },
-      h('span', { className: 'bbz-label' }, '2. 把 AI 输出的内容存成文件（.json 或 .txt），选中它'),
+      h('span', { className: 'bbz-label' }, '2. 选中它存到桌面的那个文件'),
       h('div', { className: 'bbz-row', style: { justifyContent: 'flex-start' } },
         h('button', { className: 'bbz-btn', disabled: !!progress, onClick: () => fileRef.current?.click() }, fileName ? '重新选择' : '选择文件'),
         fileName ? h('span', { className: 'bbz-small' }, fileName) : null),
