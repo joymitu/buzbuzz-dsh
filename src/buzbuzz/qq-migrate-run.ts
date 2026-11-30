@@ -56,9 +56,9 @@ export async function runQqMigration(deps: QqMigrateDeps, req: QqMigrationReques
   if (!creds.ownerOpenid) return { ok: false, error: '不知道你在 BuzBuzz 上是谁：请点「更换机器人」重新扫码连接一次' };
   const home = deps.dshHome ?? dshHome();
   const session = listQqSessions({ qqDir: deps.qqDir ?? qqDataDir(), dshHome: home }).find((s) => s.sessionId === req.sessionId);
-  if (!session) return { ok: false, error: '找不到这段 QQ 会话' };
+  if (!session) return { ok: false, error: '找不到这段原来的对话' };
   if (session.kind !== 'c2c') return { ok: false, error: '目前只能搬私聊' };
-  if (!session.found) return { ok: false, error: '这段 QQ 会话的记录文件找不到了（可能被 DSH 清理掉了）' };
+  if (!session.found) return { ok: false, error: '这段对话的记录文件找不到了（可能被 DSH 清理掉了）' };
   if (!req.inherit && !req.importHistory) return { ok: false, error: '至少选一项' };
 
   const result: QqMigrationResult = { ok: true };
@@ -67,11 +67,11 @@ export async function runQqMigration(deps: QqMigrateDeps, req: QqMigrationReques
   // 1. 导入聊天记录（先导，导完再改会话对应关系；导失败不影响接着聊）
   if (req.importHistory) {
     if (record.imported.some((x) => x.sessionId === req.sessionId)) {
-      return { ok: false, error: '这段 QQ 私聊的记录已经导入过了' };
+      return { ok: false, error: '这段私聊的记录已经导入过了' };
     }
     const items = readQqTranscript(home, req.sessionId);
-    if (items === null) return { ok: false, error: '读不出这段 QQ 会话的聊天记录（DeepSeek Harness 版本太旧）' };
-    if (items.length === 0) return { ok: false, error: '这段 QQ 私聊里没有聊天记录' };
+    if (items === null) return { ok: false, error: '读不出这段对话的聊天记录（DeepSeek Harness 版本太旧）' };
+    if (items.length === 0) return { ok: false, error: '这段私聊里没有聊天记录' };
     const fetchFn = deps.fetchFn ?? (globalThis.fetch as unknown as FetchLike);
     const token = await getToken(fetchFn, deps.botApiBase, deps.userAgent, creds.appId, creds.appSecret);
     if (!token.ok) return { ok: false, error: token.error };

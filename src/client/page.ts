@@ -140,7 +140,7 @@ function QqMigrationCard(): ReactNode {
       if (!r || !r.ok) { setStatus({ kind: 'error', text: r?.error ?? `失败了（${res.status}）` }); void load(); return; }
       const parts: string[] = [];
       if (r.imported !== undefined) parts.push(`导入了 ${r.imported} 条聊天记录${r.skipped ? `（${r.skipped} 条空的或太长，跳过了）` : ''}，去 BuzBuzz 私聊里看看`);
-      if (r.inherited) parts.push('机器人在 BuzBuzz 私聊里会接着 QQ 上的对话聊，记得以前聊过的内容');
+      if (r.inherited) parts.push('机器人在 BuzBuzz 私聊里会接着原来的对话聊，记得以前聊过的内容');
       setStatus({ kind: 'done', text: parts.join('；') });
       void load();
     } catch (err) {
@@ -149,19 +149,19 @@ function QqMigrationCard(): ReactNode {
   };
 
   const describe = (s: QqSessionView): string => {
-    const bits = [`QQ 用户 …${s.peerTail}`, `最后聊天 ${fmtDate(s.lastActive)}`];
+    const bits = [`最后聊天 ${fmtDate(s.lastActive)}`];
     if (s.userCount !== undefined) bits.push(`你说了 ${s.userCount} 句、机器人回了 ${s.botCount ?? 0} 句`);
     return bits.join(' · ');
   };
 
   return h('div', { className: 'bbz-card' },
-    h('p', { className: 'bbz-section-title' }, '从 QQ 搬过来'),
+    h('p', { className: 'bbz-section-title' }, '导入原来的聊天记录'),
     h('p', { className: 'bbz-small', style: { marginTop: 0 } },
-      '这台电脑上的 DeepSeek Harness 以前在 QQ 上养过机器人。可以让它在 BuzBuzz 私聊里接着 QQ 上的对话聊，还能把 QQ 私聊记录导进 BuzBuzz。'),
+      '这台电脑上的 DeepSeek Harness 以前养过机器人。可以把原来的私聊记录导进 BuzBuzz，也能让机器人接着原来的对话聊。'),
     dms.length === 0
-      ? h('p', { className: 'bbz-hint' }, '没找到 QQ 私聊的记录文件。')
+      ? h('p', { className: 'bbz-hint' }, '没找到原来私聊的记录文件。')
       : h('div', null,
-        h('span', { className: 'bbz-label', style: { display: 'block', marginTop: 12 } }, '选你和机器人在 QQ 上的那段私聊'),
+        h('span', { className: 'bbz-label', style: { display: 'block', marginTop: 12 } }, '选你和机器人原来的那段私聊'),
         ...dms.map((s) => h('label', { key: s.sessionId, className: 'bbz-choice' },
           h('input', { type: 'radio', name: 'bbz-qq-session', checked: pick === s.sessionId, onChange: () => setPick(s.sessionId) }),
           h('span', null,
@@ -176,7 +176,7 @@ function QqMigrationCard(): ReactNode {
           h('label', { className: 'bbz-choice' },
             h('input', { type: 'checkbox', checked: inherit, onChange: (e: { target: { checked: boolean } }) => setInherit(e.target.checked) }),
             h('span', null, h('span', null, '接着这段对话聊'), h('br'),
-              h('span', { className: 'bbz-small' }, '机器人记得在 QQ 上聊过的内容；BuzBuzz 私聊里之前的对话它就不记得了'))),
+              h('span', { className: 'bbz-small' }, '机器人记得原来聊过的内容；BuzBuzz 私聊里之前的对话它就不记得了'))),
           h('label', { className: 'bbz-choice' },
             h('input', { type: 'checkbox', checked: wantImport, disabled: alreadyImported || !view.canRead,
               onChange: (e: { target: { checked: boolean } }) => setImportHistory(e.target.checked) }),
