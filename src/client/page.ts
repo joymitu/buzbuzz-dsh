@@ -162,7 +162,7 @@ function QqMigrationCard(): ReactNode {
     dms.length === 0
       ? h('p', { className: 'bbz-hint' }, '没找到 QQ 私聊的记录文件。')
       : h('div', null,
-        h('span', { className: 'bbz-label' }, '选你和机器人在 QQ 上的那段私聊'),
+        h('span', { className: 'bbz-label', style: { display: 'block', marginTop: 12 } }, '选你和机器人在 QQ 上的那段私聊'),
         ...dms.map((s) => h('label', { key: s.sessionId, className: 'bbz-choice' },
           h('input', { type: 'radio', name: 'bbz-qq-session', checked: pick === s.sessionId, onChange: () => setPick(s.sessionId) }),
           h('span', null,

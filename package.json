@@ -57,7 +57,7 @@
     },
     "compatibility": {
       "dshReleases": {},
-      "note": "BuzBuzz 版尚未在 DSH 发布版上验收；上架前在 Desktop 和 CLI（dsh web）各走一遍连接、断开、换机器人。"
+      "note": "已在 DeepSeek Harness 桌面版自带的 dsh web（0.2.x）上验收：扫码连接、私聊、群里 @、断线重连、离线补发、从 QQ 搬过来。"
     }
   },
   "dependencies": {
