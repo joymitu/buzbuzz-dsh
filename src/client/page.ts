@@ -9,6 +9,7 @@ import {
   PERSONA_MAX,
   IMPORT_PATH,
   SETTINGS_PATH,
+  GROUPS_ENABLED,
   STATE_PATH,
   UPDATE_PATH,
   type ActionResponse,
@@ -298,7 +299,9 @@ function ConnectedCard({ bot, appId, issue, run }: {
     h(BotHeader, { bot, appId, online: true }),
     issue ? h('p', { className: 'bbz-error', style: { marginTop: 12 } }, issue.text) : null,
     h('p', { className: 'bbz-small', style: { marginTop: 12 } },
-      `去 BuzBuzz 的私聊里和「${name}」说话；想让它进群，在私聊页右上角点「添加到群聊」。`),
+      GROUPS_ENABLED
+        ? `去 BuzBuzz 的私聊里和「${name}」说话；想让它进群，在私聊页右上角点「添加到群聊」。`
+        : `去 BuzBuzz 的私聊里和「${name}」说话。`),
     h('div', { className: 'bbz-row', style: { justifyContent: 'flex-start', marginTop: 12 } },
       h('button', { className: 'bbz-btn', onClick: () => setConfirm('change') }, '更换机器人'),
       h('button', { className: 'bbz-btn bbz-danger', onClick: () => setConfirm('disconnect') }, '断开连接'),
@@ -412,15 +415,16 @@ function SettingsCard(): ReactNode {
     // 群聊、私聊两份人设分开（用户 2026-11-30），先私聊后群聊
     h('p', { className: 'bbz-section-title' }, '人设'),
     h('div', { className: 'bbz-field' },
-      h('span', { className: 'bbz-label' }, '私聊人设'),
+      // 群聊没开放时只有私聊，标题就叫「人设」下面一个框
+      GROUPS_ENABLED ? h('span', { className: 'bbz-label' }, '私聊人设') : null,
       h('textarea', {
         className: 'bbz-textarea', value: settings.dmPersona, maxLength: PERSONA_MAX,
-        placeholder: '和你私聊时它是谁、怎么说话……只在私聊里用',
+        placeholder: GROUPS_ENABLED ? '和你私聊时它是谁、怎么说话……只在私聊里用' : '它是谁、怎么跟你说话……',
         onChange: (e: { target: { value: string } }) => patch({ dmPersona: e.target.value }),
       }),
       h('span', { className: 'bbz-count' }, `${settings.dmPersona.length} / ${PERSONA_MAX}`),
     ),
-    h('div', { className: 'bbz-field' },
+    !GROUPS_ENABLED ? null : h('div', { className: 'bbz-field' },
       h('span', { className: 'bbz-label' }, '群聊人设'),
       h('textarea', {
         className: 'bbz-textarea', value: settings.groupPersona, maxLength: PERSONA_MAX,
@@ -430,12 +434,13 @@ function SettingsCard(): ReactNode {
       h('span', { className: 'bbz-count' }, `${settings.groupPersona.length} / ${PERSONA_MAX}`),
     ),
 
-    h('p', { className: 'bbz-section-title', style: { marginTop: 8 } }, '在群聊里'),
-    h(Choice, {
+    // 一期群聊先不做（GROUPS_ENABLED）
+    !GROUPS_ENABLED ? null : h('p', { className: 'bbz-section-title', style: { marginTop: 8 } }, '在群聊里'),
+    !GROUPS_ENABLED ? null : h(Choice, {
       checked: settings.groupMode === 'mention', onSelect: () => patch({ groupMode: 'mention' }),
       title: '只回复 @ 它的消息', note: '有人 @ 它或回复它的消息时才说话',
     }),
-    h(Choice, {
+    !GROUPS_ENABLED ? null : h(Choice, {
       checked: settings.groupMode === 'proactive', onSelect: () => patch({ groupMode: 'proactive' }),
       title: '也可以主动说话', note: '有人叫它的名字时也会接话，偶尔自己插一句。每个频道每小时最多 5 句；社区关掉「允许机器人主动发言」时不生效',
     }),
