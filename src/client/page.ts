@@ -125,7 +125,6 @@ function QqMigrationCard(): ReactNode {
 
   if (!view || !view.available) return null;
   const dms = view.sessions.filter((s) => s.kind === 'c2c' && s.found);
-  const groups = view.sessions.filter((s) => s.kind === 'group');
   const imported = new Set(view.record.imported.map((x) => x.sessionId));
   const picked = dms.find((s) => s.sessionId === pick) ?? null;
   const alreadyImported = picked ? imported.has(picked.sessionId) : false;
@@ -195,10 +194,6 @@ function QqMigrationCard(): ReactNode {
             onClick: () => void start() }, status.kind === 'running' ? '正在搬…' : '开始'),
         ),
       ),
-    groups.length > 0
-      ? h('p', { className: 'bbz-small', style: { marginTop: 12 } },
-        `还找到 ${groups.length} 个 QQ 群的对话。群聊记录里是别人说的话，不导进 BuzBuzz；机器人进了 BuzBuzz 的群以后会从头认识大家。`)
-      : null,
   );
 }
 
