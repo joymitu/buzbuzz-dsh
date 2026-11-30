@@ -222,7 +222,7 @@ function BindingCard({ state, run, onManual }: {
       ? h('img', { className: 'bbz-qr', src: qr.svg, alt: '连接 BuzBuzz 的二维码', width: 180, height: 180 })
       : h('div', { className: 'bbz-qr-empty' }, qr ? '二维码暂时显示不了' : h('div', { className: 'bbz-spinner' })),
     h('p', { className: 'bbz-title' }, '扫码连接 BuzBuzz'),
-    h('p', { className: 'bbz-hint' }, '用已登录 BuzBuzz 的手机扫码，或在浏览器里打开，选好机器人后自动连接'),
+    h('p', { className: 'bbz-hint' }, '用手机扫码，或在浏览器里打开；登录 BuzBuzz、选好或新建一个机器人，这边就自动连上'),
     qr ? h('a', { className: 'bbz-link', href: qr.url, target: '_blank', rel: 'noreferrer' }, '二维码显示异常？在浏览器中打开') : null,
     state.error ? h('p', { className: 'bbz-error' }, `${state.error}，正在重试…`) : null,
     h('div', { className: 'bbz-row', style: { marginTop: 8 } },
@@ -262,6 +262,8 @@ function ConnectedCard({ bot, appId, issue, run }: {
   return h('div', { className: 'bbz-card' },
     h(BotHeader, { bot, appId, online: true }),
     issue ? h('p', { className: 'bbz-error', style: { marginTop: 12 } }, issue.text) : null,
+    h('p', { className: 'bbz-small', style: { marginTop: 12 } },
+      `去 BuzBuzz 的私聊里和「${name}」说话；想让它进群，在私聊页右上角点「添加到群聊」。`),
     h('div', { className: 'bbz-row', style: { justifyContent: 'flex-start', marginTop: 12 } },
       h('button', { className: 'bbz-btn', onClick: () => setConfirm('change') }, '更换机器人'),
       h('button', { className: 'bbz-btn bbz-danger', onClick: () => setConfirm('disconnect') }, '断开连接'),

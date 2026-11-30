@@ -152,7 +152,7 @@ describe('断开原因', () => {
 });
 
 describe('PluginController', () => {
-  function setup(opts: { creds?: boolean; bindResult?: boolean } = {}) {
+  function setup(opts: { creds?: boolean; bindResult?: boolean; restartAfterMs?: number } = {}) {
     const store = new PluginStore(home);
     if (opts.creds) store.writeCredentials({ appId: '111', appSecret: 's', bot: { name: '旧名字', avatarUrl: null } });
     let hooks: GatewayHooks | null = null;
@@ -169,6 +169,7 @@ describe('PluginController', () => {
       verifyCredentials: async (appId) => appId === '999999' ? { ok: true } : { ok: false, message: '编号或密钥不对' },
       logger: silent,
       renderQr: async () => 'data:svg',
+      ...(opts.restartAfterMs !== undefined ? { restartAfterMs: opts.restartAfterMs } : {}),
     });
     return { store, controller, starts, stops, hooks: () => hooks! };
   }
@@ -202,6 +203,23 @@ describe('PluginController', () => {
     hooks().onReplyResult?.({ ok: true });
     const s3 = controller.getState();
     expect(s3.phase === 'connected' && s3.replyIssue).toBeNull();
+  });
+
+  it('开机时网络还没好：不停在「连不上」，过一会儿自己再连；密钥不对才停下；用户点重试失败就停下', async () => {
+    const { controller, starts, hooks } = setup({ creds: true, restartAfterMs: 20 });
+    controller.start();
+    await tick();
+    hooks().onStartFailed?.('Network error getting access_token: fetch failed');
+    expect(controller.getState()).toMatchObject({ phase: 'connecting' });
+    await new Promise((r) => setTimeout(r, 60));
+    expect(starts).toEqual(['111', '111']);
+    hooks().onStartFailed?.('Token fetch failed: HTTP 401 — {}');
+    expect(controller.getState()).toMatchObject({ phase: 'stopped', reason: 'auth' });
+    await controller.handle({ action: 'retry' });
+    await tick();
+    hooks().onStartFailed?.('fetch failed');
+    expect(controller.getState()).toMatchObject({ phase: 'stopped', reason: 'failed' });
+    await controller.dispose();
   });
 
   it('断线重连中 / 被顶掉', async () => {

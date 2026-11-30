@@ -89,7 +89,8 @@ export class PluginController {
   /** 插件 apply 时调用：有凭据就连，没有就开始绑定 */
   start(): void {
     const creds = this.opts.store.readCredentials();
-    if (creds) this.connect(creds);
+    // 开机时 DSH 常比网络先起来：连不上服务器就隔一会儿再试，不停在「连不上」
+    if (creds) this.connect(creds, false, true);
     else this.startBinding();
   }
 
@@ -133,7 +134,7 @@ export class PluginController {
     try {
       return await fn();
     } finally {
-      if (creds && !this.disposed) this.connect(creds);
+      if (creds && !this.disposed) this.connect(creds, false, true);
     }
   }
 
@@ -212,8 +213,11 @@ export class PluginController {
 
   // ── 连接 ──
 
-  /** auto = 断线太久自动重启的那次：连不上服务器时不停下，接着等下一轮 */
-  private connect(creds: StoredCredentials, auto = false): void {
+  /**
+   * auto = 断线太久自动重启的那次（界面显示「正在重连」）。
+   * keepTrying = 连不上服务器时不停下，接着等下一轮（自动重启、插件启动时都这样；用户点「重试」那次失败就停下给他看原因）
+   */
+  private connect(creds: StoredCredentials, auto = false, keepTrying = auto): void {
     this.bindAbort?.abort();
     this.bindAbort = null;
     this.clearRestartTimer();
@@ -269,7 +273,7 @@ export class PluginController {
         if (this.state.phase === 'stopped') return;
         const bot = currentBot(this.state);
         const stop = classifyStartFailure(message);
-        if (auto && stop.reason === 'failed') {
+        if (keepTrying && stop.reason === 'failed') {
           // 自动重启时服务器还没好：保持「正在重连」，过一会儿再试
           this.opts.logger.warn(`im-buzbuzz: 重新连接失败，稍后再试: ${message}`);
           void this.stopCurrentGateway();
