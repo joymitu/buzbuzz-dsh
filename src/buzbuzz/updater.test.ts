@@ -28,6 +28,11 @@ describe('updater', () => {
       mkdirSync(join(root, 'runtime', 'cli', 'bin'), { recursive: true });
       writeFileSync(join(root, 'runtime', 'cli', 'bin', 'dsh.cmd'), '');
       expect(dshCli(node, 'win32')).toBe(join(root, 'runtime', 'cli', 'bin', 'dsh.cmd'));
+      // 桌面版：跑在 DeepSeek Harness.exe 里，命令行在同目录 resources 下
+      const app = join(root, 'app');
+      mkdirSync(join(app, 'resources', 'runtime', 'cli', 'bin'), { recursive: true });
+      writeFileSync(join(app, 'resources', 'runtime', 'cli', 'bin', 'dsh.cmd'), '');
+      expect(dshCli(join(app, 'DeepSeek Harness.exe'), 'win32')).toBe(join(app, 'resources', 'runtime', 'cli', 'bin', 'dsh.cmd'));
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

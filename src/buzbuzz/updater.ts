@@ -40,11 +40,20 @@ export function profileOf(pluginRoot: string): { home: string; profile: string }
   return { home: dirname(profilesDir), profile: basename(profileDir) };
 }
 
-/** DSH 的命令行：跟跑插件的 Node 在同一个安装目录里（resources/runtime/primary-runtime/dependencies/node/bin/node → resources/runtime/cli/bin/dsh） */
+/**
+ * DSH 的命令行，从跑插件的程序往回找：
+ * - 桌面版：插件跑在「DeepSeek Harness.exe」里 → 同目录的 resources/runtime/cli/bin/dsh(.cmd)；Mac 是 …app/Contents/Resources/runtime/cli/bin/dsh
+ * - 命令行版：跑在自带的 Node 里（resources/runtime/primary-runtime/dependencies/node/bin/node）→ 往上四层的 runtime/cli/bin
+ */
 export function dshCli(execPath: string = process.execPath, platform: NodeJS.Platform = process.platform): string | null {
-  const runtime = resolve(dirname(execPath), '..', '..', '..', '..');   // …/resources/runtime
-  const cli = join(runtime, 'cli', 'bin', platform === 'win32' ? 'dsh.cmd' : 'dsh');
-  return existsSync(cli) ? cli : null;
+  const name = platform === 'win32' ? 'dsh.cmd' : 'dsh';
+  const dir = dirname(execPath);
+  const cands = [
+    join(dir, 'resources', 'runtime', 'cli', 'bin', name),
+    join(dir, '..', 'Resources', 'runtime', 'cli', 'bin', name),
+    join(resolve(dir, '..', '..', '..', '..'), 'cli', 'bin', name),
+  ];
+  return cands.find((c) => existsSync(c)) ?? null;
 }
 
 export class PluginUpdater {
@@ -113,7 +122,9 @@ function run(cmd: string, args: string[], env: NodeJS.ProcessEnv): Promise<{ ok:
     let child;
     try {
       // Windows 上 .cmd 要经 shell 跑；参数都是自己拼的（配置名、包名、版本号），不含用户输入
-      child = spawn(cmd, args, { env, shell: process.platform === 'win32', windowsHide: true });
+      // 路径里有空格（DeepSeek Harness），经 shell 跑时要加引号，不然会被拆开
+      const win = process.platform === 'win32';
+      child = spawn(win ? `"${cmd}"` : cmd, args, { env, shell: win, windowsHide: true });
     } catch (err) {
       resolveRun({ ok: false, output: err instanceof Error ? err.message : String(err) });
       return;
