@@ -18,7 +18,7 @@ import {
   type ImportBatchResult,
   type ReplyIssue,
 } from '../shared/buzbuzz-protocol.ts';
-import { IMPORT_FILE_MAX, IMPORT_PROMPT, importBatches, parseChatExport, type ParseResult } from '../shared/chat-import.ts';
+import { IMPORT_FILE_MAX, importBatches, importPrompt, parseChatExport, type ParseResult } from '../shared/chat-import.ts';
 
 type Loaded =
   | { kind: 'loading' }
@@ -150,9 +150,9 @@ function ImportCard({ botName }: { botName: string }): ReactNode {
     h('p', { className: 'bbz-hint' }, `把你以前和「${botName}」的私聊记录搬过来：聊天记录会出现在 BuzBuzz 的私聊里，机器人也会记得这些对话。`),
     h('div', { className: 'bbz-field' },
       h('span', { className: 'bbz-label' }, '1. 复制提示词，和原来的聊天记录一起发给 AI（比如 DeepSeek），让它整理好'),
-      h('textarea', { className: 'bbz-textarea bbz-textarea-sm', readOnly: true, value: IMPORT_PROMPT }),
+      h('textarea', { className: 'bbz-textarea bbz-textarea-sm', readOnly: true, value: importPrompt(botName) }),
       h('div', { className: 'bbz-row', style: { justifyContent: 'flex-start' } },
-        h('button', { className: 'bbz-btn', onClick: () => void copyText(IMPORT_PROMPT).then((ok) => setCopied(ok ? '已复制' : '复制失败，请手动选中复制')) }, '复制提示词'),
+        h('button', { className: 'bbz-btn', onClick: () => void copyText(importPrompt(botName)).then((ok) => setCopied(ok ? '已复制' : '复制失败，请手动选中复制')) }, '复制提示词'),
         copied ? h('span', { className: 'bbz-small' }, copied) : null),
     ),
     h('div', { className: 'bbz-field' },
