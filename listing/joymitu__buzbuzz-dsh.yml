@@ -3,5 +3,5 @@ name: joymitu/buzbuzz-dsh
 category: identity
 description:
   en: 'Puts your DeepSeek Harness agent on BuzBuzz (buzbuzz.cn) as a bot: connect by scanning a QR code, chat with it privately or add it to community channels where members @ it, with separate group and private personas, replay of messages sent while it was offline, and importing earlier private chat history from the DSH bot plugin used before, with the option to continue that conversation.'
-  zh: 'BuzBuzz（buzbuzz.cn）机器人：扫码把 DSH 智能体连到 BuzBuzz，可以和它私聊，也能拉进社区频道让大家 @ 它；群聊、私聊人设分开写，离线期间的消息上线后补发；能把以前在 DSH 里养机器人留下的私聊记录导入过来，也能接着原来的对话聊。'
+  zh: 'BuzBuzz（buzbuzz.cn）机器人：扫码把 DSH 智能体连到 BuzBuzz，可以和它私聊，也能拉进社区频道让大家 @ 它；群聊、私聊人设分开写，离线期间的消息上线后补发；原来的聊天记录可以用 AI 整理好导入，机器人会记得这些对话。'
 icon: https://raw.githubusercontent.com/joymitu/buzbuzz-dsh/main/assets/icon.png

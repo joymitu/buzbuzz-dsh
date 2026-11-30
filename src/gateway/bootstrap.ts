@@ -184,7 +184,9 @@ export async function bootstrapGateway(
   });
 
   // BuzBuzz 加的事件：在 BuzBuzz 改了机器人名字 / 头像 / 简介
+  // C2C_HISTORY_IMPORTED：创建者往私聊里导入了聊天记录，重新拉一次让机器人记得
   bot.on('rawEvent', (rCtx: RawEventContext) => {
+    if (rCtx.eventType === 'C2C_HISTORY_IMPORTED') { hooks?.onHistoryImported?.(); return; }
     if (rCtx.eventType !== 'BOT_PROFILE_UPDATE') return;
     const profile = parseBotProfile(rCtx.data);
     if (profile) hooks?.onProfileUpdate(profile);

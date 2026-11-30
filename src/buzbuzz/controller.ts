@@ -18,6 +18,8 @@ export interface GatewayHooks {
   onStartFailed?(message: string): void;
   /** 每一轮回话结束：出错（比如没配模型密钥）就在插件页提醒，成功就清掉 */
   onReplyResult?(result: { ok: true } | { ok: false; code: string; message: string }): void;
+  /** BuzBuzz 推 C2C_HISTORY_IMPORTED：私聊里导入了聊天记录 */
+  onHistoryImported?(): void;
 }
 
 /** 启动一次连接，返回停止函数 */
@@ -41,6 +43,8 @@ export interface ControllerOptions {
    * 服务端那边通行证失效了（比如被清掉）就永远连不回来；重启连接会重新换通行证。
    */
   restartAfterMs?: number;
+  /** 连上了、或者 BuzBuzz 说导入了聊天记录：重新拉导入的记录（机器人要记得） */
+  onHistoryChanged?: () => void;
 }
 
 const DEFAULT_RESTART_AFTER_MS = 60_000;
@@ -238,6 +242,11 @@ export class PluginController {
         // 回话出错的提醒跨重连保留：没配密钥的话重连了也还是回不了
         const replyIssue = this.state.phase === 'connected' ? this.state.replyIssue ?? null : this.lastReplyIssue;
         this.state = { phase: 'connected', appId: creds.appId, bot, replyIssue };
+        this.opts.onHistoryChanged?.();
+      },
+      onHistoryImported: () => {
+        if (gen !== this.generation) return;
+        this.opts.onHistoryChanged?.();
       },
       onReplyResult: (result) => {
         if (gen !== this.generation) return;

@@ -9,8 +9,8 @@ export const ROUTE_BASE = '/buzbuzz/im-buzbuzz';
 export const STATE_PATH = `${ROUTE_BASE}/state`;
 export const ACTION_PATH = `${ROUTE_BASE}/action`;
 export const SETTINGS_PATH = `${ROUTE_BASE}/settings`;
-/** 从 QQ 搬过来：GET 列出这台电脑上 QQ 插件留下的会话，POST 执行（接着聊 / 导入私聊记录） */
-export const QQ_PATH = `${ROUTE_BASE}/qq`;
+/** 导入原来的聊天记录：POST 一批（设置页解析好、分好批），宿主转交 BuzBuzz */
+export const IMPORT_PATH = `${ROUTE_BASE}/import`;
 
 /** 机器人资料（BuzBuzz 下发，插件里不能改） */
 export interface BotProfile {
@@ -66,44 +66,14 @@ export interface ActionResponse {
   error?: string;
 }
 
-/** 从 QQ 搬过来：插件页看到的一段 QQ 会话 */
-export interface QqSessionView {
-  sessionId: string;
-  kind: 'c2c' | 'group';
-  /** QQ 对方 openid 末 6 位（给人区分用） */
-  peerTail: string;
-  found: boolean;
-  lastActive: number | null;
+/** 导入原来的聊天记录：一批（格式见 chat-import.ts） */
+export interface ImportBatchRequest {
+  messages: Array<{ from: 'user' | 'bot'; content: string; timestamp: number }>;
 }
 
-export interface QqMigrationRecord {
-  /** 私聊接着哪段 QQ 会话聊 */
-  inheritedDm?: { sessionId: string; at: number };
-  /** 已经导入过聊天记录的 QQ 会话 */
-  imported: Array<{ sessionId: string; count: number; at: number }>;
-}
-
-export interface QqMigrationView {
-  /** 这台电脑上有没有 QQ 插件留下的会话 */
-  available: boolean;
-  /** 读得出聊天记录（DSH 的 Node 支持 zstd） */
-  canRead: boolean;
-  /** 连上了 BuzBuzz、知道创建者是谁（才能指到「和你的私聊」） */
-  ready: boolean;
-  sessions: QqSessionView[];
-  record: QqMigrationRecord;
-}
-
-export interface QqMigrationRequest {
-  sessionId: string;
-  inherit: boolean;
-  importHistory: boolean;
-}
-
-export interface QqMigrationResult {
+export interface ImportBatchResult {
   ok: boolean;
   error?: string;
-  inherited?: boolean;
   imported?: number;
   skipped?: number;
 }

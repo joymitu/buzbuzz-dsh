@@ -6,6 +6,7 @@
  *
  * - credentials.json：{ appId, appSecret, ownerOpenid?, bot? }
  * - settings.json：{ dmPersona, groupPersona, groupMode }（老版本是 { persona, groupExtra }，读的时候自动换过来）
+ * - imported-history.json：{ appId, items }，导入的聊天记录（机器人要记得）
  */
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
@@ -16,8 +17,8 @@ import {
   type BotProfile,
   type GroupMode,
   type PluginSettings,
-  type QqMigrationRecord,
 } from '../shared/buzbuzz-protocol.ts';
+import { parseItems, type HistoryItem } from './imported-history.ts';
 
 export interface StoredCredentials {
   appId: string;
@@ -31,13 +32,13 @@ export interface StoredCredentials {
 export class PluginStore {
   readonly credentialsPath: string;
   readonly settingsPath: string;
-  readonly migrationPath: string;
+  readonly historyPath: string;
   private settingsCache: { mtimeKey: string; value: PluginSettings } | null = null;
 
   constructor(private readonly home: string) {
     this.credentialsPath = resolve(home, 'credentials.json');
     this.settingsPath = resolve(home, 'settings.json');
-    this.migrationPath = resolve(home, 'qq-migration.json');
+    this.historyPath = resolve(home, 'imported-history.json');
   }
 
   readCredentials(): StoredCredentials | null {
@@ -104,23 +105,17 @@ export class PluginStore {
     }
   }
 
-  /** 从 QQ 搬过来做过什么（接着聊哪段、导入过哪些），免得重复导入 */
-  readMigration(): QqMigrationRecord {
-    const raw = this.readJson(this.migrationPath);
-    const r = raw !== null && typeof raw === 'object' ? raw as Record<string, unknown> : {};
-    const out: QqMigrationRecord = { imported: [] };
-    const inh = r.inheritedDm as Record<string, unknown> | undefined;
-    if (inh && typeof inh.sessionId === 'string' && typeof inh.at === 'number') out.inheritedDm = { sessionId: inh.sessionId, at: inh.at };
-    if (Array.isArray(r.imported)) {
-      for (const x of r.imported as Array<Record<string, unknown>>) {
-        if (x && typeof x.sessionId === 'string' && typeof x.count === 'number' && typeof x.at === 'number') out.imported.push({ sessionId: x.sessionId, count: x.count, at: x.at });
-      }
-    }
-    return out;
+  /** 导入的聊天记录（从 BuzBuzz 拉回来的，机器人要记得；见 imported-history.ts） */
+  readImportedHistory(): { appId: string; items: HistoryItem[] } | null {
+    const raw = this.readJson(this.historyPath);
+    if (raw === null || typeof raw !== 'object') return null;
+    const r = raw as Record<string, unknown>;
+    if (typeof r.appId !== 'string' || !Array.isArray(r.items)) return null;
+    return { appId: r.appId, items: parseItems(r.items) };
   }
 
-  writeMigration(record: QqMigrationRecord): void {
-    this.writeJson(this.migrationPath, record, false);
+  writeImportedHistory(value: { appId: string; items: HistoryItem[] }): void {
+    this.writeJson(this.historyPath, value, false);
   }
 
   private writeJson(path: string, value: unknown, secret: boolean): void {
@@ -166,8 +161,10 @@ export function normalizeSettings(raw: unknown): PluginSettings {
   return { dmPersona: dmPersona.slice(0, PERSONA_MAX), groupPersona: groupPersona.slice(0, PERSONA_MAX), groupMode };
 }
 
-/** 按会话类型取人设：私聊用私聊人设，群聊用群聊人设，各管各的 */
-export function scopePrompt(settings: PluginSettings, scope: 'c2c' | 'group'): string | undefined {
+/** 按会话类型取人设：私聊用私聊人设（再加导入的聊天记录），群聊用群聊人设，各管各的 */
+export function scopePrompt(settings: PluginSettings, scope: 'c2c' | 'group', history?: string): string | undefined {
   const text = (scope === 'group' ? settings.groupPersona : settings.dmPersona).trim();
-  return text === '' ? undefined : text;
+  // 私聊还要带上导入的聊天记录（只有创建者能私聊，记录是创建者和机器人的）
+  const parts = [text, scope === 'c2c' ? history?.trim() ?? '' : ''].filter((p) => p !== '');
+  return parts.length === 0 ? undefined : parts.join('\n\n');
 }

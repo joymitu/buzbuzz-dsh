@@ -3,11 +3,11 @@
  *   GET  /buzbuzz/im-buzbuzz/state     插件状态（不含密钥）
  *   POST /buzbuzz/im-buzbuzz/action    刷新二维码 / 手动填写 / 断开 / 更换机器人 / 重试
  *   GET|POST /buzbuzz/im-buzbuzz/settings  人设、群聊方式
- *   GET|POST /buzbuzz/im-buzbuzz/qq        从 QQ 搬过来（列出 QQ 插件留下的会话 / 接着聊、导入私聊记录）
+ *   POST /buzbuzz/im-buzbuzz/import        导入原来的聊天记录（设置页解析好的一批，转交 BuzBuzz）
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { ACTION_PATH, QQ_PATH, SETTINGS_PATH, STATE_PATH, type PluginAction, type QqMigrationRequest } from '../shared/buzbuzz-protocol.ts';
-import { qqMigrationView, runQqMigration, type QqMigrateDeps } from './qq-migrate-run.ts';
+import { ACTION_PATH, IMPORT_PATH, SETTINGS_PATH, STATE_PATH, type PluginAction } from '../shared/buzbuzz-protocol.ts';
+import type { ImportedHistory } from './imported-history.ts';
 import type { PluginController } from './controller.ts';
 import type { PluginStore } from './store.ts';
 
@@ -22,10 +22,12 @@ export interface WebServerLike {
 }
 
 const MAX_BODY_BYTES = 32 * 1024;
+/** 导入一批：设置页按约 400KB 分批，留点余量 */
+const MAX_IMPORT_BYTES = 1024 * 1024;
 
-export function registerRoutes(webServer: WebServerLike, controller: PluginController, store: PluginStore, migrate?: QqMigrateDeps): () => void {
+export function registerRoutes(webServer: WebServerLike, controller: PluginController, store: PluginStore, history?: ImportedHistory): () => void {
   const disposers = [
-    ...(migrate ? [webServer.register({ kind: 'exact', path: QQ_PATH, handler: (req, res) => handleQq(req, res, migrate) })] : []),
+    ...(history ? [webServer.register({ kind: 'exact', path: IMPORT_PATH, handler: (req, res) => handleImport(req, res, history) })] : []),
     webServer.register({ kind: 'exact', path: STATE_PATH, handler: (req, res) => handleState(req, res, controller) }),
     webServer.register({ kind: 'exact', path: ACTION_PATH, handler: (req, res) => handleAction(req, res, controller) }),
     webServer.register({ kind: 'exact', path: SETTINGS_PATH, handler: (req, res) => handleSettings(req, res, store) }),
@@ -49,13 +51,13 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
-async function readJsonBody(req: IncomingMessage): Promise<unknown> {
+async function readJsonBody(req: IncomingMessage, max = MAX_BODY_BYTES): Promise<unknown> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
     const buffer = chunk as Buffer;
     size += buffer.length;
-    if (size > MAX_BODY_BYTES) throw new Error('内容太长');
+    if (size > max) throw new Error('内容太长');
     chunks.push(buffer);
   }
   if (size === 0) throw new Error('请求为空');
@@ -108,32 +110,27 @@ async function handleSettings(req: IncomingMessage, res: ServerResponse, store: 
   }
 }
 
-let qqRunning = false;
+let importing = false;
 
-async function handleQq(req: IncomingMessage, res: ServerResponse, deps: QqMigrateDeps): Promise<void> {
+async function handleImport(req: IncomingMessage, res: ServerResponse, history: ImportedHistory): Promise<void> {
   if (!trusted(req)) { sendJson(res, 403, { ok: false, error: 'forbidden' }); return; }
-  if (req.method === 'GET') {
-    req.resume();
-    try { sendJson(res, 200, qqMigrationView(deps)); } catch (err) { sendJson(res, 500, { error: err instanceof Error ? err.message : String(err) }); }
-    return;
-  }
   if (req.method !== 'POST') { sendJson(res, 405, { ok: false, error: 'method not allowed' }); return; }
   let body: unknown;
-  try { body = await readJsonBody(req); } catch (err) {
+  try { body = await readJsonBody(req, MAX_IMPORT_BYTES); } catch (err) {
     sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
     return;
   }
-  const b = (body ?? {}) as Record<string, unknown>;
-  if (typeof b.sessionId !== 'string') { sendJson(res, 400, { ok: false, error: '缺少会话' }); return; }
-  if (qqRunning) { sendJson(res, 409, { ok: false, error: '正在搬，稍等' }); return; }
-  qqRunning = true;
+  const messages = (body as { messages?: unknown } | null)?.messages;
+  if (!Array.isArray(messages)) { sendJson(res, 400, { ok: false, error: '没有要导入的聊天记录' }); return; }
+  if (importing) { sendJson(res, 409, { ok: false, error: '正在导入，稍等' }); return; }
+  importing = true;
   try {
-    const r = await runQqMigration(deps, { sessionId: b.sessionId, inherit: b.inherit === true, importHistory: b.importHistory === true } satisfies QqMigrationRequest);
+    const r = await history.importBatch({ messages });
     sendJson(res, r.ok ? 200 : 400, r);
   } catch (err) {
     sendJson(res, 500, { ok: false, error: err instanceof Error ? err.message : String(err) });
   } finally {
-    qqRunning = false;
+    importing = false;
   }
 }
 

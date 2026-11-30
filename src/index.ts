@@ -18,6 +18,7 @@ import { createImplicitMention } from './buzbuzz/proactive.ts';
 import { registerRoutes, type WebServerLike } from './buzbuzz/routes.ts';
 import { bindApiBase, botApiBase } from './buzbuzz/site.ts';
 import { PluginStore, scopePrompt } from './buzbuzz/store.ts';
+import { ImportedHistory } from './buzbuzz/imported-history.ts';
 import { createVerifier } from './buzbuzz/verify.ts';
 import { clickableLink, isDesktopHost } from './setup/presenters.ts';
 import { renderQrSvgDataUrl } from './setup/qr-svg.ts';
@@ -56,8 +57,11 @@ export function apply(ctx: Context, config: ImQQBotConfig): void {
     return st && st.phase !== 'binding' ? st.bot?.name ?? null : null;
   };
 
+  // 导入的聊天记录：私聊提示词里带上，机器人记得以前聊过什么
+  const history = new ImportedHistory({ store, botApiBase: botApiBase(), userAgent, logger });
+
   const runtime: NonNullable<ImQQBotConfig['runtime']> = {
-    scopePrompt: (scope) => scopePrompt(store.readSettings(), scope),
+    scopePrompt: (scope) => scopePrompt(store.readSettings(), scope, scope === 'c2c' ? history.prompt() : undefined),
     isImplicitMention: createImplicitMention({
       groupMode: () => store.readSettings().groupMode,
       botName,
@@ -97,6 +101,7 @@ export function apply(ctx: Context, config: ImQQBotConfig): void {
     verifyCredentials: createVerifier(botApiBase(), userAgent),
     logger,
     renderQr: renderQrSvgDataUrl,
+    onHistoryChanged: () => { void history.refresh(); },
     onQrForTerminal: isDesktopHost()
       ? undefined
       : (url) => {
@@ -110,7 +115,7 @@ export function apply(ctx: Context, config: ImQQBotConfig): void {
   c.inject(['webServer'], (scoped) => {
     const webServer = (scoped as unknown as { webServer?: unknown }).webServer as WebServerLike | undefined;
     if (webServer === undefined || typeof webServer.register !== 'function') return;
-    const dispose = registerRoutes(webServer, ctl, store, { store, controller: ctl, botApiBase: botApiBase(), userAgent });
+    const dispose = registerRoutes(webServer, ctl, store, history);
     (scoped as ScopedCtx).effect(() => dispose, 'im-buzbuzz.routes');
   });
 
