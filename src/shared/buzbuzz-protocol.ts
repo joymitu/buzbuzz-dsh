@@ -74,10 +74,6 @@ export interface QqSessionView {
   peerTail: string;
   found: boolean;
   lastActive: number | null;
-  userCount?: number;
-  botCount?: number;
-  firstAt?: number;
-  lastUserText?: string;
 }
 
 export interface QqMigrationRecord {

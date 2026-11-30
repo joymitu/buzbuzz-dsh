@@ -17,7 +17,6 @@ import {
   type PluginState,
   type QqMigrationResult,
   type QqMigrationView,
-  type QqSessionView,
   type ReplyIssue,
 } from '../shared/buzbuzz-protocol.ts';
 
@@ -148,43 +147,31 @@ function QqMigrationCard(): ReactNode {
     }
   };
 
-  const describe = (s: QqSessionView): string => {
-    const bits = [`最后聊天 ${fmtDate(s.lastActive)}`];
-    if (s.userCount !== undefined) bits.push(`你说了 ${s.userCount} 句、机器人回了 ${s.botCount ?? 0} 句`);
-    return bits.join(' · ');
-  };
-
+  // 只显示「哪天聊的」，不显示聊天内容（用户 2026-11-30）
   return h('div', { className: 'bbz-card' },
     h('p', { className: 'bbz-section-title' }, '导入原来的聊天记录'),
-    h('p', { className: 'bbz-small', style: { marginTop: 0 } },
-      '这台电脑上的 DeepSeek Harness 以前养过机器人。可以把原来的私聊记录导进 BuzBuzz，也能让机器人接着原来的对话聊。'),
     dms.length === 0
-      ? h('p', { className: 'bbz-hint' }, '没找到原来私聊的记录文件。')
+      ? h('p', { className: 'bbz-hint' }, '没找到原来的私聊记录。')
       : h('div', null,
-        h('span', { className: 'bbz-label', style: { display: 'block', marginTop: 12 } }, '选你和机器人原来的那段私聊'),
+        dms.length > 1 ? h('span', { className: 'bbz-label', style: { display: 'block', marginTop: 4 } }, '选一段私聊') : null,
         ...dms.map((s) => h('label', { key: s.sessionId, className: 'bbz-choice' },
-          h('input', { type: 'radio', name: 'bbz-qq-session', checked: pick === s.sessionId, onChange: () => setPick(s.sessionId) }),
+          dms.length > 1 ? h('input', { type: 'radio', name: 'bbz-qq-session', checked: pick === s.sessionId, onChange: () => setPick(s.sessionId) }) : null,
           h('span', null,
-            h('span', null, s.lastUserText ? `「${s.lastUserText}」` : '（没读出内容）'),
+            h('span', null, `原来的私聊（最后聊天 ${fmtDate(s.lastActive)}）`),
             imported.has(s.sessionId) ? h('span', { className: 'bbz-badge', style: { marginLeft: 6 } }, '已导入') : null,
             view.record.inheritedDm?.sessionId === s.sessionId ? h('span', { className: 'bbz-badge bbz-badge-on', style: { marginLeft: 6 } }, '正在接着聊') : null,
-            h('br'),
-            h('span', { className: 'bbz-small' }, describe(s)),
           ),
         )),
         h('div', { style: { marginTop: 8 } },
           h('label', { className: 'bbz-choice' },
-            h('input', { type: 'checkbox', checked: inherit, onChange: (e: { target: { checked: boolean } }) => setInherit(e.target.checked) }),
-            h('span', null, h('span', null, '接着这段对话聊'), h('br'),
-              h('span', { className: 'bbz-small' }, '机器人记得原来聊过的内容；BuzBuzz 私聊里之前的对话它就不记得了'))),
-          h('label', { className: 'bbz-choice' },
             h('input', { type: 'checkbox', checked: wantImport, disabled: alreadyImported || !view.canRead,
               onChange: (e: { target: { checked: boolean } }) => setImportHistory(e.target.checked) }),
-            h('span', null, h('span', null, '把聊天记录导进 BuzBuzz 私聊'), h('br'),
-              h('span', { className: 'bbz-small' },
-                alreadyImported ? '这段已经导入过了'
-                  : !view.canRead ? '当前 DeepSeek Harness 版本读不出聊天记录，升级后再试'
-                    : '只导文字，保留原来的时间；图片、文件不导'))),
+            h('span', null, '导入聊天记录',
+              alreadyImported ? h('span', { className: 'bbz-small' }, '（已经导入过了）')
+                : !view.canRead ? h('span', { className: 'bbz-small' }, '（DeepSeek Harness 版本太旧，升级后再试）') : null)),
+          h('label', { className: 'bbz-choice' },
+            h('input', { type: 'checkbox', checked: inherit, onChange: (e: { target: { checked: boolean } }) => setInherit(e.target.checked) }),
+            h('span', null, '接着原来的对话聊')),
         ),
         !view.ready ? h('p', { className: 'bbz-error' }, '不知道你在 BuzBuzz 上是谁：点上面的「更换机器人」重新扫码连接一次再来。') : null,
         status.kind === 'done' ? h('p', { className: 'bbz-hint' }, status.text) : null,
@@ -385,17 +372,8 @@ function SettingsCard(): ReactNode {
   };
 
   return h('div', { className: 'bbz-card' },
-    // 照 DSH 官方 QQ 插件的「个性化提示词」：群聊、私聊两份分开（用户 2026-11-30），先群聊后私聊
+    // 群聊、私聊两份人设分开（用户 2026-11-30），先私聊后群聊
     h('p', { className: 'bbz-section-title' }, '人设'),
-    h('div', { className: 'bbz-field' },
-      h('span', { className: 'bbz-label' }, '群聊人设'),
-      h('textarea', {
-        className: 'bbz-textarea', value: settings.groupPersona, maxLength: PERSONA_MAX,
-        placeholder: '在群聊里它是谁、怎么说话……只在群聊里用',
-        onChange: (e: { target: { value: string } }) => patch({ groupPersona: e.target.value }),
-      }),
-      h('span', { className: 'bbz-count' }, `${settings.groupPersona.length} / ${PERSONA_MAX}`),
-    ),
     h('div', { className: 'bbz-field' },
       h('span', { className: 'bbz-label' }, '私聊人设'),
       h('textarea', {
@@ -404,6 +382,15 @@ function SettingsCard(): ReactNode {
         onChange: (e: { target: { value: string } }) => patch({ dmPersona: e.target.value }),
       }),
       h('span', { className: 'bbz-count' }, `${settings.dmPersona.length} / ${PERSONA_MAX}`),
+    ),
+    h('div', { className: 'bbz-field' },
+      h('span', { className: 'bbz-label' }, '群聊人设'),
+      h('textarea', {
+        className: 'bbz-textarea', value: settings.groupPersona, maxLength: PERSONA_MAX,
+        placeholder: '在群聊里它是谁、怎么说话……只在群聊里用',
+        onChange: (e: { target: { value: string } }) => patch({ groupPersona: e.target.value }),
+      }),
+      h('span', { className: 'bbz-count' }, `${settings.groupPersona.length} / ${PERSONA_MAX}`),
     ),
 
     h('p', { className: 'bbz-section-title', style: { marginTop: 8 } }, '在群聊里'),
