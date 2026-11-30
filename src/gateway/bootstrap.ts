@@ -29,6 +29,7 @@ import { DeliverablesDeliverer } from '../transport/deliverables.ts';
 import { botApiBase } from '../buzbuzz/site.ts';
 import { parseBotProfile } from '../buzbuzz/profile.ts';
 import type { GatewayHooks } from '../buzbuzz/controller.ts';
+import { toPlainText } from '../shared/plain-text.ts';
 
 /**
  * interaction 统一分发器：按 button_data 的顶层 `t` 判别字段，路由到对应
@@ -96,15 +97,23 @@ export async function bootstrapGateway(
   // QQ 规定一条消息最多被动回复 4 次、超了改发主动消息；BuzBuzz 没有这条限制，
   // 而且不带 msg_id 的群消息会被算成「主动发言」（每频道每小时 5 句），所以这里放开，回复一律带原消息编号。
   const replyLimiter = new ReplyLimiter({ limit: Number.MAX_SAFE_INTEGER, ttlMs: 7 * 24 * 3600_000 });
+  // BuzBuzz 不渲染 markdown：发出前统一去掉 **加粗**、标题这类记号（shared/plain-text.ts），流式每一帧也过一遍
   const sender: QQBotSender = {
-    sendMarkdown: (target, content, opts) => sendResolvedMarkdown(bot, resolveReplyTarget(target, replyLimiter, true), content, opts),
-    openStream: (target) => bot.openStream({
-      target: {
-        scope: target.scope,
-        targetId: target.targetId,
-        msgId: target.msgId as string,
-      },
-    }),
+    sendMarkdown: (target, content, opts) =>
+      sendResolvedMarkdown(bot, resolveReplyTarget(target, replyLimiter, true), toPlainText(content), opts),
+    openStream: (target) => {
+      const session = bot.openStream({
+        target: {
+          scope: target.scope,
+          targetId: target.targetId,
+          msgId: target.msgId as string,
+        },
+      });
+      return {
+        update: (text: string) => session.update(toPlainText(text)),
+        complete: () => session.complete(),
+      };
+    },
   };
 
   // ── 附件发送适配器（buzbuzz_send_file 工具与交付物投递共用） ──

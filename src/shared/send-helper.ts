@@ -5,6 +5,7 @@
  */
 import type { SlashCommandHandlerContext } from '@tencent-connect/qqbot-nodejs';
 import { chunkMarkdownText } from '../transport/chunker.ts';
+import { toPlainText } from './plain-text.ts';
 
 /**
  * 分块发送 markdown（长内容自动切分）
@@ -17,7 +18,8 @@ export async function sendMarkdownChunked(
   const bot = (cmdCtx as unknown as Record<string, unknown>).bot as { sendMarkdown(target: unknown, content: string): Promise<unknown> };
   const replyTarget = (cmdCtx as unknown as Record<string, unknown>).replyTarget;
   const chunks = chunkMarkdownText(content, chunkLimit);
+  // 斜杠命令的回复（/help 等）也是直接发到 BuzBuzz，同样去掉 markdown 记号
   for (const chunk of chunks) {
-    await bot.sendMarkdown(replyTarget, chunk);
+    await bot.sendMarkdown(replyTarget, toPlainText(chunk));
   }
 }
