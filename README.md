@@ -4,8 +4,6 @@
 
 机器人的人设、记忆、模型都在你自己电脑上的 DSH 里；BuzBuzz 只负责收发消息。只有你（创建者）能私聊它、能把它拉进群；群里的其他人可以 @ 它、回复它。
 
-> 基于腾讯的 [dsh-qqbot](https://github.com/tencent-connect/dsh-qqbot) 0.5.5（MIT）改成 BuzBuzz 版，保留原作者的版权声明。连接用的 SDK 照旧是原作者发布的 `@tencent-connect/qqbot-nodejs`（MIT）。
-
 ## 开始之前
 
 - 电脑上装好 DeepSeek Harness，并且**配好模型**（登录 DeepSeek 账号，或在 DSH 里添加 API Key）。没配模型的话，机器人能连上 BuzBuzz，但收到消息回不了话——插件页会用红字提醒你。
