@@ -40,6 +40,9 @@ const out = args.find(a => !a.startsWith('--')) || join(desktop(), 'buzbuzz-chat
 const C2C = /^qqbot:([^:]+):c2c:([^:]+)$/;
 const GROUP_LINE = /^\[[^\]\n]+ \([0-9A-Fa-f]{16,}\)\]/m;   // 群消息每句前面都有 [昵称 (成员openid)]
 
+// 读不出来的跳过、不中断导出，但要数着，最后告诉主人跳过了多少（同事评审 2026-12-01：真实数据可能有意外格式）。
+const skipped = { blocks: 0, lines: 0 };
+
 // 会话文件是很多段 zstd 压缩块首尾相接，按块头切开逐段解压。
 function readLog(file) {
   const buf = readFileSync(file);
@@ -48,10 +51,14 @@ function readLog(file) {
   for (let i = buf.indexOf(magic); i !== -1; i = buf.indexOf(magic, i + 1)) starts.push(i);
   let text = '';
   for (let k = 0; k < starts.length; k++) {
-    try { text += zlib.zstdDecompressSync(buf.subarray(starts[k], starts[k + 1] ?? buf.length)).toString('utf8'); } catch { /* 切错的块跳过 */ }
+    try { text += zlib.zstdDecompressSync(buf.subarray(starts[k], starts[k + 1] ?? buf.length)).toString('utf8'); } catch { skipped.blocks++; /* 切错的块跳过 */ }
   }
   const rows = [];
-  for (const line of text.split('\n')) { if (line.trim()) try { rows.push(JSON.parse(line)); } catch { /* 写到一半的尾巴 */ } }
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    if (!lines[i].trim()) continue;
+    try { rows.push(JSON.parse(lines[i])); } catch { if (i < lines.length - 1) skipped.lines++; /* 最后一行是正在写的尾巴，不算 */ }
+  }
   return rows;
 }
 
@@ -159,7 +166,11 @@ if (messages.length === 0) {
   console.error('没找到主人和机器人的私聊记录，没有生成文件。');
 } else {
   writeFileSync(out, JSON.stringify({ format: 'buzbuzz-chat-v1', messages }, null, 2));
-  console.log(JSON.stringify({ ...report, messages: messages.length, out }, null, 1));
+  console.log(JSON.stringify({ ...report, messages: messages.length, out, skipped }, null, 1));
+}
+if (skipped.blocks || skipped.lines) {
+  console.log(`有 ${skipped.blocks} 段记录解不开、${skipped.lines} 行格式不认识，已经跳过，其他的照常导出了。`
+    + '如果主人觉得少了一些聊天，请把这一行告诉 BuzBuzz。');
 }
 if (olderList.length) {
   console.log('这些旧私聊按主人的算进去了（发过 /new 之后不再记录对方），请主人看一眼开头，不是自己的就告诉我：');
