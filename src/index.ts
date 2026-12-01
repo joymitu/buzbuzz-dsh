@@ -19,7 +19,7 @@ import { registerRoutes, type WebServerLike } from './buzbuzz/routes.ts';
 import { bindApiBase, botApiBase } from './buzbuzz/site.ts';
 import { PluginStore, scopePrompt } from './buzbuzz/store.ts';
 import { ImportedHistory } from './buzbuzz/imported-history.ts';
-import { PersonaSync, defaultPersona } from './buzbuzz/persona-sync.ts';
+import { PersonaSync, channelPrompt } from './buzbuzz/persona-sync.ts';
 import { createSummarizer } from './buzbuzz/summarizer.ts';
 import { PluginUpdater } from './buzbuzz/updater.ts';
 import { createVerifier } from './buzbuzz/verify.ts';
@@ -69,10 +69,10 @@ export function apply(ctx: Context, config: ImQQBotConfig): void {
 
   const runtime: NonNullable<ImQQBotConfig['runtime']> = {
     scopePrompt: (scope) => {
-      const s = store.readSettings();
-      // 私聊没设人设时用默认人设：别按 DSH 自己的「电脑助手」身份回话（persona-sync.ts defaultPersona）
-      const effective = scope === 'c2c' && s.dmPersona.trim() === '' ? { ...s, dmPersona: defaultPersona(botName()) } : s;
-      return scopePrompt(effective, scope, scope === 'c2c' ? history.prompt() : undefined);
+      const rest = scopePrompt(store.readSettings(), scope, scope === 'c2c' ? history.prompt() : undefined);
+      if (scope !== 'c2c') return rest;
+      // 私聊始终先带聊天场景说明（照官方 QQ 插件），人设、导入的记录接在后面（persona-sync.ts channelPrompt）
+      return [channelPrompt(botName()), rest].filter((p): p is string => !!p).join('\n\n');
     },
     isImplicitMention: createImplicitMention({
       groupMode: () => store.readSettings().groupMode,

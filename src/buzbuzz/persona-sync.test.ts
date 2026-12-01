@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PluginStore } from './store.ts';
-import { PersonaSync, defaultPersona } from './persona-sync.ts';
+import { PersonaSync, channelPrompt } from './persona-sync.ts';
 
 /** 假的 BuzBuzz：记下 PUT 上来的人设；down = 连不上 */
 function fakeServer() {
@@ -78,8 +78,9 @@ describe('PersonaSync（人设两边同步）', () => {
     expect(srv.calls).toEqual([]);
   });
 
-  it('默认人设带机器人名字、让它像朋友聊天', () => {
-    expect(defaultPersona('小琳')).toContain('「小琳」');
-    expect(defaultPersona(null)).toContain('不要自称 AI 助手');
+  it('聊天场景说明：带机器人名字、要求简洁、纯文字、不提接入方式', () => {
+    expect(channelPrompt('小琳')).toContain('「小琳」');
+    expect(channelPrompt(null)).toContain('不显示 Markdown');
+    expect(channelPrompt(null)).toContain('不要主动提及');
   });
 });
