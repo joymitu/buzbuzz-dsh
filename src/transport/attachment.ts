@@ -157,12 +157,24 @@ async function assertSafeHostname(hostname: string): Promise<void> {
 }
 
 /** 安全下载：仅 HTTPS + SSRF 防护 + 大小上限 + 超时，返回字节 Buffer（不落盘） */
+/**
+ * 本地开发专用：环境变量 BUZBUZZ_DEV_ALLOW_LOCAL_MEDIA=1 时，放行本机（localhost / 127.0.0.1）的 http 附件——
+ * 本地 BuzBuzz 后端没有阿里云，文件地址是 http://localhost:8080/api/media/local-files/…（2026-12-01）。
+ * 只有测试 DSH 的启动脚本会设这个变量，用户的 DSH 不会设，线上附件照旧只收 HTTPS、拦内网地址。
+ */
+export function isDevLocalMedia(parsed: URL, env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.BUZBUZZ_DEV_ALLOW_LOCAL_MEDIA === '1'
+    && (parsed.protocol === 'http:' || parsed.protocol === 'https:')
+    && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+}
+
 async function download(url: string, maxBytes: number): Promise<Buffer> {
   const parsed = new URL(normalizeUrl(url));
-  if (parsed.protocol !== 'https:') {
+  const devLocal = isDevLocalMedia(parsed);
+  if (!devLocal && parsed.protocol !== 'https:') {
     throw new Error(`Only HTTPS allowed: ${parsed.protocol}`);
   }
-  await assertSafeHostname(parsed.hostname);
+  if (!devLocal) await assertSafeHostname(parsed.hostname);
 
   const resp = await fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);

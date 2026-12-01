@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, rmSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 import * as dns from 'node:dns';
 import { MEDIA_ROOT } from '../media/media-cleaner.ts';
-import { downloadMediaAttachments, imageExtension, correctImageExt } from './attachment.ts';
+import { downloadMediaAttachments, imageExtension, correctImageExt, isDevLocalMedia } from './attachment.ts';
 import type { Logger } from '../types.ts';
 
 vi.mock('../media/media-cleaner.ts', async () => {
@@ -111,5 +111,19 @@ describe('correctImageExt（纯函数：扩展名修正）', () => {
 
   it('未识别格式 → 原样返回', () => {
     expect(correctImageExt('/m/photo.png', Buffer.from('xx'))).toBe('/m/photo.png');
+  });
+});
+
+describe('isDevLocalMedia（本地开发放行本机附件）', () => {
+  const on = { BUZBUZZ_DEV_ALLOW_LOCAL_MEDIA: '1' } as NodeJS.ProcessEnv;
+  it('没设开关时一律不放行', () => {
+    expect(isDevLocalMedia(new URL('http://localhost:8080/a.md'), {} as NodeJS.ProcessEnv)).toBe(false);
+  });
+  it('设了开关只放行 localhost / 127.0.0.1', () => {
+    expect(isDevLocalMedia(new URL('http://localhost:8080/a.md'), on)).toBe(true);
+    expect(isDevLocalMedia(new URL('http://127.0.0.1:8080/a.md'), on)).toBe(true);
+    expect(isDevLocalMedia(new URL('http://192.168.1.5/a.md'), on)).toBe(false);
+    expect(isDevLocalMedia(new URL('http://example.com/a.md'), on)).toBe(false);
+    expect(isDevLocalMedia(new URL('file:///C:/a.md'), on)).toBe(false);
   });
 });
