@@ -18,7 +18,7 @@ import {
   type GroupMode,
   type PluginSettings,
 } from '../shared/buzbuzz-protocol.ts';
-import { parseItems, type HistoryItem } from './imported-history.ts';
+import { parseItems, type StoredHistory } from './imported-history.ts';
 
 export interface StoredCredentials {
   appId: string;
@@ -106,15 +106,18 @@ export class PluginStore {
   }
 
   /** 导入的聊天记录（从 BuzBuzz 拉回来的，机器人要记得；见 imported-history.ts） */
-  readImportedHistory(): { appId: string; items: HistoryItem[] } | null {
+  readImportedHistory(): StoredHistory | null {
     const raw = this.readJson(this.historyPath);
     if (raw === null || typeof raw !== 'object') return null;
     const r = raw as Record<string, unknown>;
     if (typeof r.appId !== 'string' || !Array.isArray(r.items)) return null;
-    return { appId: r.appId, items: parseItems(r.items) };
+    const out: StoredHistory = { appId: r.appId, items: parseItems(r.items) };
+    // 模型总结的要点（imported-history.ts summarizeIfNeeded）
+    if (typeof r.summary === 'string' && typeof r.summaryOf === 'string') { out.summary = r.summary; out.summaryOf = r.summaryOf; }
+    return out;
   }
 
-  writeImportedHistory(value: { appId: string; items: HistoryItem[] }): void {
+  writeImportedHistory(value: StoredHistory): void {
     this.writeJson(this.historyPath, value, false);
   }
 

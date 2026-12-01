@@ -19,6 +19,7 @@ import { registerRoutes, type WebServerLike } from './buzbuzz/routes.ts';
 import { bindApiBase, botApiBase } from './buzbuzz/site.ts';
 import { PluginStore, scopePrompt } from './buzbuzz/store.ts';
 import { ImportedHistory } from './buzbuzz/imported-history.ts';
+import { createSummarizer } from './buzbuzz/summarizer.ts';
 import { PluginUpdater } from './buzbuzz/updater.ts';
 import { createVerifier } from './buzbuzz/verify.ts';
 import { clickableLink, isDesktopHost } from './setup/presenters.ts';
@@ -58,8 +59,8 @@ export function apply(ctx: Context, config: ImQQBotConfig): void {
     return st && st.phase !== 'binding' ? st.bot?.name ?? null : null;
   };
 
-  // 导入的聊天记录：私聊提示词里带上，机器人记得以前聊过什么
-  const history = new ImportedHistory({ store, botApiBase: botApiBase(), userAgent, logger });
+  // 导入的聊天记录：私聊提示词里带上，机器人记得以前聊过什么（先让模型总结成要点，每轮只带要点 + 最近 50 条原话）
+  const history = new ImportedHistory({ store, botApiBase: botApiBase(), userAgent, logger, summarize: createSummarizer(ctx, config, logger) });
   // 有新版时插件页提示，点一下用 DSH 自己的命令更新
   const updater = new PluginUpdater(logger);
 

@@ -132,8 +132,6 @@ function UpdateBanner(): ReactNode {
 
 // ── 导入原来的聊天记录（用户 2026-11-30：给提示词让用户发给自己的 DSH，DSH 从自己的会话记录里打包成文件；我们只解析；BuzBuzz 网页「机器人管理」里有一样的入口） ──
 
-/** 机器人记得最近多少条（跟 imported-history.ts REMEMBER、网页导入弹窗一致） */
-const REMEMBER = 300;
 
 function fmtDay(ms: number): string {
   const d = new Date(ms);
@@ -211,7 +209,7 @@ function ImportCard({ botName }: { botName: string }): ReactNode {
       ? h('p', { className: 'bbz-hint' }, '这些记录都已经导入过了（或没通过审核），没有新导入的。')
       : done
       ? h('p', { className: 'bbz-hint' }, `导入好了：${done.imported} 条${done.skipped > 0 ? `，跳过 ${done.skipped} 条（已经导入过的，或没通过审核的）` : ''}。`
-        + `去 BuzBuzz 和「${botName}」的私聊里就能看到，机器人会记得其中最近的 ${REMEMBER} 条。`)
+        + `去 BuzBuzz 和「${botName}」的私聊里就能看到，机器人也会记得这些对话（会先整理成要点）。`)
       : null,
     h('div', { className: 'bbz-actions' },
       h('span', { className: 'bbz-small', style: { flex: 1 } }, '只导你和这个机器人的私聊。同一份记录导两次不会重复。'),
