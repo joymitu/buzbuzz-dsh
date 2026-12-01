@@ -14,6 +14,7 @@ export function parseBotProfile(raw: unknown): BotProfile | null {
     name: r.name,
     avatarUrl: typeof avatar === 'string' && avatar !== '' ? avatar : null,
     bio: typeof r.bio === 'string' ? r.bio : null,
+    ...(typeof r.persona === 'string' ? { persona: r.persona } : {}),
     ownerName: typeof owner === 'string' && owner !== '' ? owner : null,
   };
 }

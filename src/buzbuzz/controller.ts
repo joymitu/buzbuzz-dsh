@@ -45,6 +45,8 @@ export interface ControllerOptions {
   restartAfterMs?: number;
   /** 连上了、或者 BuzBuzz 说导入了聊天记录：重新拉导入的记录（机器人要记得） */
   onHistoryChanged?: () => void;
+  /** BuzBuzz 下发了机器人资料（含人设）：fromReady = 刚连上（persona-sync.ts） */
+  onBotProfile?: (profile: BotProfile, fromReady: boolean) => void;
 }
 
 const DEFAULT_RESTART_AFTER_MS = 60_000;
@@ -237,7 +239,7 @@ export class PluginController {
       onReady: (profile) => {
         if (gen !== this.generation) return;
         const bot = profile ?? currentBot(this.state);
-        if (profile) this.saveProfile(profile);
+        if (profile) { this.saveProfile(profile); this.opts.onBotProfile?.(profile, true); }
         this.clearRestartTimer();
         // 回话出错的提醒跨重连保留：没配密钥的话重连了也还是回不了
         const replyIssue = this.state.phase === 'connected' ? this.state.replyIssue ?? null : this.lastReplyIssue;
@@ -258,6 +260,7 @@ export class PluginController {
       onProfileUpdate: (profile) => {
         if (gen !== this.generation) return;
         this.saveProfile(profile);
+        this.opts.onBotProfile?.(profile, false);
         if (this.state.phase === 'connected' || this.state.phase === 'connecting' || this.state.phase === 'stopped') {
           this.state = { ...this.state, bot: profile };
         }

@@ -374,36 +374,44 @@ function ManualForm({ onDone, onQr, run }: { onDone: () => void; onQr: () => voi
 function SettingsCard(): ReactNode {
   const [settings, setSettings] = useState<PluginSettings | null>(null);
   const [saved, setSaved] = useState<PluginSettings | null>(null);
-  const [status, setStatus] = useState<{ kind: 'idle' } | { kind: 'saving' } | { kind: 'saved' } | { kind: 'error'; text: string }>({ kind: 'idle' });
+  const [status, setStatus] = useState<{ kind: 'idle' } | { kind: 'saving' } | { kind: 'saved'; warn?: string } | { kind: 'error'; text: string }>({ kind: 'idle' });
+  // 人设跟 BuzBuzz 网页「机器人管理 → 人设」互相同步：网页那边改了，回到这页（或每 5 秒）重新读一次；正在改、没保存时不打断
+  const dirtyRef = useRef(false);
 
   useEffect(() => {
     let alive = true;
-    void (async () => {
+    const load = async (first: boolean): Promise<void> => {
+      if (!first && dirtyRef.current) return;
       try {
         const res = await fetch(SETTINGS_PATH, { cache: 'no-store' });
         const body = (await res.json()) as { settings?: PluginSettings };
         const s = body.settings ?? DEFAULT_SETTINGS;
-        if (alive) { setSettings(s); setSaved(s); }
+        if (alive && (first || !dirtyRef.current)) { setSettings(s); setSaved(s); }
       } catch {
-        if (alive) { setSettings(DEFAULT_SETTINGS); setSaved(DEFAULT_SETTINGS); }
+        if (alive && first) { setSettings(DEFAULT_SETTINGS); setSaved(DEFAULT_SETTINGS); }
       }
-    })();
-    return () => { alive = false; };
+    };
+    void load(true);
+    const timer = setInterval(() => { void load(false); }, 5000);
+    const onFocus = (): void => { void load(false); };
+    window.addEventListener('focus', onFocus);
+    return () => { alive = false; clearInterval(timer); window.removeEventListener('focus', onFocus); };
   }, []);
 
   if (settings === null) return null;
   const dirty = JSON.stringify(settings) !== JSON.stringify(saved);
+  dirtyRef.current = dirty;
   const patch = (p: Partial<PluginSettings>): void => { setSettings({ ...settings, ...p }); setStatus({ kind: 'idle' }); };
 
   const save = async (): Promise<void> => {
     setStatus({ kind: 'saving' });
     try {
       const res = await fetch(SETTINGS_PATH, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(settings) });
-      const body = (await res.json()) as { ok?: boolean; settings?: PluginSettings; error?: string };
+      const body = (await res.json()) as { ok?: boolean; settings?: PluginSettings; error?: string; personaError?: string };
       if (!res.ok || !body.ok || !body.settings) { setStatus({ kind: 'error', text: body.error ?? '保存失败' }); return; }
       setSettings(body.settings);
       setSaved(body.settings);
-      setStatus({ kind: 'saved' });
+      setStatus({ kind: 'saved', warn: body.personaError ? `已保存在这台电脑上，但没同步到 BuzBuzz：${body.personaError}。下次连上会自动同步` : undefined });
     } catch (err) {
       setStatus({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
     }
@@ -421,6 +429,8 @@ function SettingsCard(): ReactNode {
         onChange: (e: { target: { value: string } }) => patch({ dmPersona: e.target.value }),
       }),
       h('span', { className: 'bbz-count' }, `${settings.dmPersona.length} / ${PERSONA_MAX}`),
+      // 用户 2026-12-01：两边都能改、互相同步
+      h('span', { className: 'bbz-small' }, '跟 BuzBuzz 网页「机器人管理 → 人设」同步，在哪边改都行。不填的话，它会像朋友一样跟你聊天'),
     ),
     !GROUPS_ENABLED ? null : h('div', { className: 'bbz-field' },
       h('span', { className: 'bbz-label' }, '群聊人设'),
@@ -444,7 +454,7 @@ function SettingsCard(): ReactNode {
     }),
 
     h('div', { className: 'bbz-actions', style: { marginTop: 12 } },
-      status.kind === 'saved' && !dirty ? h('span', { className: 'bbz-small' }, '已保存，下一条消息就生效') : null,
+      status.kind === 'saved' && !dirty ? h('span', { className: status.warn ? 'bbz-error' : 'bbz-small' }, status.warn ?? '已保存，下一条消息就生效') : null,
       status.kind === 'error' ? h('span', { className: 'bbz-error' }, status.text) : null,
       h('button', { className: 'bbz-btn bbz-primary', disabled: !dirty || status.kind === 'saving', onClick: () => void save() },
         status.kind === 'saving' ? '正在保存…' : '保存'),

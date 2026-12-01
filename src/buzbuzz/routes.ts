@@ -12,6 +12,7 @@ import type { PluginUpdater } from './updater.ts';
 import type { ImportedHistory } from './imported-history.ts';
 import type { PluginController } from './controller.ts';
 import type { PluginStore } from './store.ts';
+import type { PersonaSync } from './persona-sync.ts';
 
 export interface WebRoute {
   kind: 'exact' | 'prefix';
@@ -27,13 +28,13 @@ const MAX_BODY_BYTES = 32 * 1024;
 /** 导入一批：设置页按约 400KB 分批，留点余量 */
 const MAX_IMPORT_BYTES = 1024 * 1024;
 
-export function registerRoutes(webServer: WebServerLike, controller: PluginController, store: PluginStore, history?: ImportedHistory, updater?: PluginUpdater): () => void {
+export function registerRoutes(webServer: WebServerLike, controller: PluginController, store: PluginStore, history?: ImportedHistory, updater?: PluginUpdater, personaSync?: PersonaSync): () => void {
   const disposers = [
     ...(updater ? [webServer.register({ kind: 'exact', path: UPDATE_PATH, handler: (req, res) => handleUpdate(req, res, updater) })] : []),
     ...(history ? [webServer.register({ kind: 'exact', path: IMPORT_PATH, handler: (req, res) => handleImport(req, res, history) })] : []),
     webServer.register({ kind: 'exact', path: STATE_PATH, handler: (req, res) => handleState(req, res, controller) }),
     webServer.register({ kind: 'exact', path: ACTION_PATH, handler: (req, res) => handleAction(req, res, controller) }),
-    webServer.register({ kind: 'exact', path: SETTINGS_PATH, handler: (req, res) => handleSettings(req, res, store) }),
+    webServer.register({ kind: 'exact', path: SETTINGS_PATH, handler: (req, res) => handleSettings(req, res, store, personaSync) }),
   ];
   return () => { for (const d of disposers) d(); };
 }
@@ -90,7 +91,7 @@ async function handleAction(req: IncomingMessage, res: ServerResponse, controlle
   sendJson(res, result.ok ? 200 : 400, result);
 }
 
-async function handleSettings(req: IncomingMessage, res: ServerResponse, store: PluginStore): Promise<void> {
+async function handleSettings(req: IncomingMessage, res: ServerResponse, store: PluginStore, personaSync?: PersonaSync): Promise<void> {
   if (!trusted(req)) { sendJson(res, 403, { ok: false, error: 'forbidden' }); return; }
   if (req.method === 'GET') {
     req.resume();
@@ -106,8 +107,15 @@ async function handleSettings(req: IncomingMessage, res: ServerResponse, store: 
     return;
   }
   try {
+    const before = store.readSettings().dmPersona;
     const saved = store.writeSettings(body);
-    sendJson(res, 200, { ok: true, settings: saved });
+    // 人设改了：同步到 BuzBuzz（网页「机器人管理 → 人设」跟着变）；传不上时本机照样存，告诉插件页
+    let personaError: string | undefined;
+    if (personaSync && saved.dmPersona !== before) {
+      const r = await personaSync.onLocalEdit(saved.dmPersona);
+      if (!r.ok) personaError = r.error;
+    }
+    sendJson(res, 200, { ok: true, settings: saved, ...(personaError ? { personaError } : {}) });
   } catch (err) {
     sendJson(res, 500, { ok: false, error: `保存失败：${err instanceof Error ? err.message : String(err)}` });
   }

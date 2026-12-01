@@ -33,6 +33,8 @@ export interface BotProfile {
   name: string;
   avatarUrl: string | null;
   bio?: string | null;
+  /** 人设（BuzBuzz 后端 V69）：undefined = 老后端没给这个字段 */
+  persona?: string;
   /** 创建者在 BuzBuzz 的名字（「已连接到 BuzBuzz · 创建者：xx」） */
   ownerName?: string | null;
 }

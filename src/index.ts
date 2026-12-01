@@ -19,6 +19,7 @@ import { registerRoutes, type WebServerLike } from './buzbuzz/routes.ts';
 import { bindApiBase, botApiBase } from './buzbuzz/site.ts';
 import { PluginStore, scopePrompt } from './buzbuzz/store.ts';
 import { ImportedHistory } from './buzbuzz/imported-history.ts';
+import { PersonaSync, defaultPersona } from './buzbuzz/persona-sync.ts';
 import { createSummarizer } from './buzbuzz/summarizer.ts';
 import { PluginUpdater } from './buzbuzz/updater.ts';
 import { createVerifier } from './buzbuzz/verify.ts';
@@ -63,9 +64,16 @@ export function apply(ctx: Context, config: ImQQBotConfig): void {
   const history = new ImportedHistory({ store, botApiBase: botApiBase(), userAgent, logger, summarize: createSummarizer(ctx, config, logger) });
   // 有新版时插件页提示，点一下用 DSH 自己的命令更新
   const updater = new PluginUpdater(logger);
+  // 人设跟 BuzBuzz 网页「机器人管理 → 人设」互相同步（以 BuzBuzz 上的为准）
+  const personaSync = new PersonaSync({ store, home: PLUGIN_HOME, botApiBase: botApiBase(), userAgent, logger });
 
   const runtime: NonNullable<ImQQBotConfig['runtime']> = {
-    scopePrompt: (scope) => scopePrompt(store.readSettings(), scope, scope === 'c2c' ? history.prompt() : undefined),
+    scopePrompt: (scope) => {
+      const s = store.readSettings();
+      // 私聊没设人设时用默认人设：别按 DSH 自己的「电脑助手」身份回话（persona-sync.ts defaultPersona）
+      const effective = scope === 'c2c' && s.dmPersona.trim() === '' ? { ...s, dmPersona: defaultPersona(botName()) } : s;
+      return scopePrompt(effective, scope, scope === 'c2c' ? history.prompt() : undefined);
+    },
     isImplicitMention: createImplicitMention({
       groupMode: () => store.readSettings().groupMode,
       botName,
@@ -106,6 +114,7 @@ export function apply(ctx: Context, config: ImQQBotConfig): void {
     logger,
     renderQr: renderQrSvgDataUrl,
     onHistoryChanged: () => { void history.refresh(); },
+    onBotProfile: (profile, fromReady) => { void personaSync.onServer(profile.persona, fromReady); },
     onQrForTerminal: isDesktopHost()
       ? undefined
       : (url) => {
@@ -119,7 +128,7 @@ export function apply(ctx: Context, config: ImQQBotConfig): void {
   c.inject(['webServer'], (scoped) => {
     const webServer = (scoped as unknown as { webServer?: unknown }).webServer as WebServerLike | undefined;
     if (webServer === undefined || typeof webServer.register !== 'function') return;
-    const dispose = registerRoutes(webServer, ctl, store, history, updater);
+    const dispose = registerRoutes(webServer, ctl, store, history, updater, personaSync);
     (scoped as ScopedCtx).effect(() => dispose, 'im-buzbuzz.routes');
   });
 
