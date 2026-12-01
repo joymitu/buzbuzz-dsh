@@ -42,20 +42,23 @@ describe('PluginStore', () => {
 
   it('设置有默认值，非法值回到默认，改了马上读到', () => {
     const store = new PluginStore(home);
-    expect(store.readSettings()).toEqual({ dmPersona: '', groupPersona: '', groupMode: 'mention' });
+    expect(store.readSettings()).toEqual({ dmPersona: '', groupPersona: '', groupMode: 'mention' , streaming: true });
     store.writeSettings({ dmPersona: '你是肥啾', groupMode: 'proactive', extra: 1 });
-    expect(store.readSettings()).toEqual({ dmPersona: '你是肥啾', groupPersona: '', groupMode: 'proactive' });
+    expect(store.readSettings()).toEqual({ dmPersona: '你是肥啾', groupPersona: '', groupMode: 'proactive' , streaming: true });
     expect(JSON.parse(readFileSync(store.settingsPath, 'utf8')).extra).toBeUndefined();
-    expect(normalizeSettings({ groupMode: 'x', dmPersona: 3 })).toEqual({ dmPersona: '', groupPersona: '', groupMode: 'mention' });
+    expect(normalizeSettings({ groupMode: 'x', dmPersona: 3 })).toEqual({ dmPersona: '', groupPersona: '', groupMode: 'mention' , streaming: true });
+    // 基础设置 · 流式输出（照官方 QQ 插件）：非法的回到默认
+    expect(normalizeSettings({ streaming: false })).toMatchObject({ streaming: false });
+    expect(normalizeSettings({ streaming: 'x' })).toMatchObject({ streaming: true });
   });
 
   it('老设置（共用人设 + 群聊补充）自动换成私聊、群聊两份，说话跟原来一样', () => {
     expect(normalizeSettings({ persona: '你是肥啾', groupExtra: '群里少说话', groupMode: 'proactive' }))
-      .toEqual({ dmPersona: '你是肥啾', groupPersona: '你是肥啾\n\n群里少说话', groupMode: 'proactive' });
+      .toEqual({ dmPersona: '你是肥啾', groupPersona: '你是肥啾\n\n群里少说话', groupMode: 'proactive' , streaming: true });
     expect(normalizeSettings({ persona: '你是肥啾', groupExtra: '' }).groupPersona).toBe('你是肥啾');
     // 已经有新字段的，不再拿老字段覆盖
     expect(normalizeSettings({ persona: '老的', dmPersona: '新私聊', groupPersona: '' }))
-      .toEqual({ dmPersona: '新私聊', groupPersona: '', groupMode: 'mention' });
+      .toEqual({ dmPersona: '新私聊', groupPersona: '', groupMode: 'mention' , streaming: true });
   });
 
   it('人设：私聊只用私聊人设，群聊只用群聊人设', () => {

@@ -8,6 +8,7 @@ import {
   DEFAULT_SETTINGS,
   PERSONA_MAX,
   IMPORT_PATH,
+  INFO_PATH,
   SETTINGS_PATH,
   GROUPS_ENABLED,
   STATE_PATH,
@@ -15,6 +16,7 @@ import {
   type ActionResponse,
   type BotProfile,
   type PluginAction,
+  type PageInfo,
   type PluginSettings,
   type PluginState,
   type ImportBatchResult,
@@ -92,8 +94,9 @@ export function BuzBuzzPanel(): ReactNode {
         onQr: () => { setManual(false); if (state.phase === 'stopped') void run({ action: 'change' }); },
         run,
       })
-      : h(StatusCard, { state, run, onManual: () => setManual(true) }),
-    state.phase === 'binding' ? null : h(SettingsCard),
+      : h(StatusCard, { state, run, onManual: () => setManual(true), onRefresh: refresh }),
+    // 照官方 QQ 插件：上面是绑定区，下面的设置一直显示（没绑定也能先设好；用户 2026-12-01「我们底下啥也没有」）
+    h(SettingsCard),
     state.phase === 'connected' ? h(ImportCard, { botName: state.bot?.name ?? '机器人' }) : null,
   );
 }
@@ -220,10 +223,11 @@ function ImportCard({ botName }: { botName: string }): ReactNode {
 
 // ── 连接状态 ──
 
-function StatusCard({ state, run, onManual }: {
+function StatusCard({ state, run, onManual, onRefresh }: {
   state: PluginState;
   run: (a: PluginAction) => Promise<ActionResponse>;
   onManual: () => void;
+  onRefresh: () => void;
 }): ReactNode {
   switch (state.phase) {
     case 'binding':
@@ -231,14 +235,14 @@ function StatusCard({ state, run, onManual }: {
     case 'connecting':
       return h(ConnectingCard, { state, run });
     case 'connected':
-      return h(ConnectedCard, { bot: state.bot, appId: state.appId, issue: state.replyIssue ?? null, run });
+      return h(ConnectedCard, { bot: state.bot, appId: state.appId, issue: state.replyIssue ?? null, run, onRefresh });
     case 'stopped':
       return h('div', { className: 'bbz-card' },
         h(BotHeader, { bot: state.bot, appId: state.appId, online: false }),
         h('p', { className: 'bbz-error', style: { marginTop: 12 } }, state.message),
         h('div', { className: 'bbz-row', style: { justifyContent: 'flex-start', marginTop: 12 } },
           state.reason === 'failed' ? h('button', { className: 'bbz-btn bbz-primary', onClick: () => void run({ action: 'retry' }) }, '重试') : null,
-          h('button', { className: `bbz-btn${state.reason === 'failed' ? '' : ' bbz-primary'}`, onClick: () => void run({ action: 'change' }) }, '重新扫码连接'),
+          h('button', { className: `bbz-btn${state.reason === 'failed' ? '' : ' bbz-primary'}`, onClick: () => void run({ action: 'change' }) }, '重新扫码绑定'),
           h('button', { className: 'bbz-btn', onClick: onManual }, '手动填写'),
         ),
       );
@@ -255,8 +259,9 @@ function BindingCard({ state, run, onManual }: {
     qr?.svg
       ? h('img', { className: 'bbz-qr', src: qr.svg, alt: '连接 BuzBuzz 的二维码', width: 180, height: 180 })
       : h('div', { className: 'bbz-qr-empty' }, qr ? '二维码暂时显示不了' : h('div', { className: 'bbz-spinner' })),
-    h('p', { className: 'bbz-title' }, '扫码连接 BuzBuzz'),
-    h('p', { className: 'bbz-hint' }, '用手机扫码，或在浏览器里打开；登录 BuzBuzz、选好或新建一个机器人，这边就自动连上'),
+    // 文案照官方 QQ 插件的绑定页（用户 2026-12-01）
+    h('p', { className: 'bbz-title' }, '扫码绑定 BuzBuzz 机器人'),
+    h('p', { className: 'bbz-hint' }, '使用手机扫描二维码（已登录 BuzBuzz），选好或新建一个机器人完成绑定'),
     qr ? h('a', { className: 'bbz-link', href: qr.url, target: '_blank', rel: 'noreferrer' }, '二维码显示异常？在浏览器中打开') : null,
     state.error ? h('p', { className: 'bbz-error' }, `${state.error}，正在重试…`) : null,
     h('div', { className: 'bbz-row', style: { marginTop: 8 } },
@@ -288,8 +293,8 @@ function ConnectingCard({ state, run }: {
   );
 }
 
-function ConnectedCard({ bot, appId, issue, run }: {
-  bot: BotProfile | null; appId: string; issue: ReplyIssue | null; run: (a: PluginAction) => Promise<ActionResponse>;
+function ConnectedCard({ bot, appId, issue, run, onRefresh }: {
+  bot: BotProfile | null; appId: string; issue: ReplyIssue | null; run: (a: PluginAction) => Promise<ActionResponse>; onRefresh: () => void;
 }): ReactNode {
   const [confirm, setConfirm] = useState<null | 'change' | 'disconnect'>(null);
   const name = bot?.name ?? '机器人';
@@ -301,19 +306,21 @@ function ConnectedCard({ bot, appId, issue, run }: {
         ? `去 BuzBuzz 的私聊里和「${name}」说话；想让它进群，在私聊页右上角点「添加到群聊」。`
         : `去 BuzBuzz 的私聊里和「${name}」说话。`),
     h('div', { className: 'bbz-row', style: { justifyContent: 'flex-start', marginTop: 12 } },
+      // 按钮照官方 QQ 插件：刷新状态 / 更换 / 解绑
+      h('button', { className: 'bbz-btn', onClick: onRefresh }, '刷新状态'),
       h('button', { className: 'bbz-btn', onClick: () => setConfirm('change') }, '更换机器人'),
-      h('button', { className: 'bbz-btn bbz-danger', onClick: () => setConfirm('disconnect') }, '断开连接'),
+      h('button', { className: 'bbz-btn bbz-danger', onClick: () => setConfirm('disconnect') }, '解绑'),
     ),
     confirm === null ? null : h('div', { className: 'bbz-confirm' },
       h('p', { className: 'bbz-hint' }, confirm === 'change'
         ? `换成另一个机器人？「${name}」会在 BuzBuzz 上显示离线，之后还可以再连回来。`
-        : `断开和「${name}」的连接？它会在 BuzBuzz 上显示离线，发给它的消息先暂存（最多 24 小时）。`),
+        : `确定解绑吗？解绑后「${name}」立即下线，插件回到扫码绑定。它还在 BuzBuzz 上，发给它的消息先暂存（最多 24 小时），之后可以再绑回来。`),
       h('div', { className: 'bbz-actions' },
         h('button', { className: 'bbz-btn', onClick: () => setConfirm(null) }, '取消'),
         h('button', {
           className: `bbz-btn ${confirm === 'disconnect' ? 'bbz-danger' : 'bbz-primary'}`,
           onClick: () => { setConfirm(null); void run({ action: confirm }); },
-        }, confirm === 'change' ? '更换' : '断开'),
+        }, confirm === 'change' ? '更换' : '解绑'),
       ),
     ),
   );
@@ -363,7 +370,7 @@ function ManualForm({ onDone, onQr, run }: { onDone: () => void; onQr: () => voi
     ),
     error ? h('p', { className: 'bbz-error' }, error) : null,
     h('div', { className: 'bbz-actions', style: { marginTop: 8 } },
-      h('button', { className: 'bbz-link', onClick: onQr }, '改用扫码连接'),
+      h('button', { className: 'bbz-link', onClick: onQr }, '改用扫码绑定'),
       h('button', { className: 'bbz-btn bbz-primary', disabled: busy || appId.trim() === '' || secret.trim() === '', onClick: () => void submit() }, busy ? '正在验证…' : '保存'),
     ),
   );
@@ -374,9 +381,14 @@ function ManualForm({ onDone, onQr, run }: { onDone: () => void; onQr: () => voi
 function SettingsCard(): ReactNode {
   const [settings, setSettings] = useState<PluginSettings | null>(null);
   const [saved, setSaved] = useState<PluginSettings | null>(null);
-  const [status, setStatus] = useState<{ kind: 'idle' } | { kind: 'saving' } | { kind: 'saved'; warn?: string } | { kind: 'error'; text: string }>({ kind: 'idle' });
+  const [status, setStatus] = useState<{ kind: 'idle' } | { kind: 'saving' } | { kind: 'saved'; warn?: string; reconnect?: boolean } | { kind: 'error'; text: string }>({ kind: 'idle' });
   // 人设跟 BuzBuzz 网页「机器人管理 → 人设」互相同步：网页那边改了，回到这页（或每 5 秒）重新读一次；正在改、没保存时不打断
   const dirtyRef = useRef(false);
+  const [info, setInfo] = useState<PageInfo | null>(null);
+
+  useEffect(() => {
+    void fetch(INFO_PATH, { cache: 'no-store' }).then(r => r.json()).then((b: PageInfo) => setInfo(b)).catch(() => setInfo(null));
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -411,7 +423,8 @@ function SettingsCard(): ReactNode {
       if (!res.ok || !body.ok || !body.settings) { setStatus({ kind: 'error', text: body.error ?? '保存失败' }); return; }
       setSettings(body.settings);
       setSaved(body.settings);
-      setStatus({ kind: 'saved', warn: body.personaError ? `已保存在这台电脑上，但没同步到 BuzBuzz：${body.personaError}。下次连上会自动同步` : undefined });
+      const reconnect = saved !== null && saved.streaming !== body.settings.streaming;
+      setStatus({ kind: 'saved', warn: body.personaError ? `已保存在这台电脑上，但没同步到 BuzBuzz：${body.personaError}。下次连上会自动同步` : undefined, reconnect });
     } catch (err) {
       setStatus({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
     }
@@ -430,7 +443,7 @@ function SettingsCard(): ReactNode {
       }),
       h('span', { className: 'bbz-count' }, `${settings.dmPersona.length} / ${PERSONA_MAX}`),
       // 用户 2026-12-01：两边都能改、互相同步
-      h('span', { className: 'bbz-small' }, '跟 BuzBuzz 网页「机器人管理 → 人设」同步，在哪边改都行。不填的话，它会像朋友一样跟你聊天'),
+      h('span', { className: 'bbz-small' }, '跟 BuzBuzz 网页「机器人管理 → 人设」同步，在哪边改都行'),
     ),
     !GROUPS_ENABLED ? null : h('div', { className: 'bbz-field' },
       h('span', { className: 'bbz-label' }, '群聊人设'),
@@ -453,12 +466,31 @@ function SettingsCard(): ReactNode {
       title: '也可以主动说话', note: '有人叫它的名字时也会接话，偶尔自己插一句。每个频道每小时最多 5 句；社区关掉「允许机器人主动发言」时不生效',
     }),
 
+    // 基础设置、工作目录（照官方 QQ 插件的设置页；用户 2026-12-01：不要选模型、显示工具调用结果；群聊、服务范围一期不放）
+    h('p', { className: 'bbz-section-title', style: { marginTop: 8 } }, '基础设置'),
+    h('div', null,
+      h(SwitchRow, { title: '流式输出', note: '边写边发，回复一段一段出现', on: settings.streaming, onChange: v => patch({ streaming: v }) }),
+    ),
+    info?.workdir ? h('p', { className: 'bbz-section-title', style: { marginTop: 12 } }, '工作目录') : null,
+    info?.workdir ? h('div', { className: 'bbz-field' },
+      h('span', { className: 'bbz-mono' }, info.workdir),
+      h('span', { className: 'bbz-small' }, '它读写文件、导出聊天记录都在这个文件夹里（只读）'),
+    ) : null,
+
     h('div', { className: 'bbz-actions', style: { marginTop: 12 } },
-      status.kind === 'saved' && !dirty ? h('span', { className: status.warn ? 'bbz-error' : 'bbz-small' }, status.warn ?? '已保存，下一条消息就生效') : null,
+      status.kind === 'saved' && !dirty ? h('span', { className: status.warn ? 'bbz-error' : 'bbz-small' },
+        status.warn ?? (status.reconnect ? '已保存，正在重新连接一下，几秒后生效' : '已保存，下一条消息就生效')) : null,
       status.kind === 'error' ? h('span', { className: 'bbz-error' }, status.text) : null,
       h('button', { className: 'bbz-btn bbz-primary', disabled: !dirty || status.kind === 'saving', onClick: () => void save() },
         status.kind === 'saving' ? '正在保存…' : '保存'),
     ),
+  );
+}
+
+function SwitchRow({ title, note, on, onChange }: { title: string; note: string; on: boolean; onChange: (v: boolean) => void }): ReactNode {
+  return h('div', { className: 'bbz-setrow' },
+    h('div', { className: 'bbz-setrow-main' }, h('span', null, title), h('span', { className: 'bbz-small' }, note)),
+    h('button', { type: 'button', className: `bbz-switch${on ? ' on' : ''}`, role: 'switch', 'aria-checked': on, 'aria-label': title, onClick: () => onChange(!on) }),
   );
 }
 

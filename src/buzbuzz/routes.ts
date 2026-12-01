@@ -7,7 +7,7 @@
  *   GET|POST /buzbuzz/im-buzbuzz/update    插件有没有新版 / 点「更新」
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { ACTION_PATH, IMPORT_PATH, SETTINGS_PATH, STATE_PATH, UPDATE_PATH, type PluginAction } from '../shared/buzbuzz-protocol.ts';
+import { ACTION_PATH, IMPORT_PATH, INFO_PATH, SETTINGS_PATH, STATE_PATH, UPDATE_PATH, type PageInfo, type PluginAction } from '../shared/buzbuzz-protocol.ts';
 import type { PluginUpdater } from './updater.ts';
 import type { ImportedHistory } from './imported-history.ts';
 import type { PluginController } from './controller.ts';
@@ -28,13 +28,14 @@ const MAX_BODY_BYTES = 32 * 1024;
 /** 导入一批：设置页按约 400KB 分批，留点余量 */
 const MAX_IMPORT_BYTES = 1024 * 1024;
 
-export function registerRoutes(webServer: WebServerLike, controller: PluginController, store: PluginStore, history?: ImportedHistory, updater?: PluginUpdater, personaSync?: PersonaSync): () => void {
+export function registerRoutes(webServer: WebServerLike, controller: PluginController, store: PluginStore, history?: ImportedHistory, updater?: PluginUpdater, personaSync?: PersonaSync, pageInfo?: () => Promise<PageInfo>): () => void {
   const disposers = [
     ...(updater ? [webServer.register({ kind: 'exact', path: UPDATE_PATH, handler: (req, res) => handleUpdate(req, res, updater) })] : []),
     ...(history ? [webServer.register({ kind: 'exact', path: IMPORT_PATH, handler: (req, res) => handleImport(req, res, history) })] : []),
     webServer.register({ kind: 'exact', path: STATE_PATH, handler: (req, res) => handleState(req, res, controller) }),
     webServer.register({ kind: 'exact', path: ACTION_PATH, handler: (req, res) => handleAction(req, res, controller) }),
-    webServer.register({ kind: 'exact', path: SETTINGS_PATH, handler: (req, res) => handleSettings(req, res, store, personaSync) }),
+    webServer.register({ kind: 'exact', path: SETTINGS_PATH, handler: (req, res) => handleSettings(req, res, store, personaSync, controller) }),
+    ...(pageInfo ? [webServer.register({ kind: 'exact', path: INFO_PATH, handler: (req, res) => handleInfo(req, res, pageInfo) })] : []),
   ];
   return () => { for (const d of disposers) d(); };
 }
@@ -91,7 +92,13 @@ async function handleAction(req: IncomingMessage, res: ServerResponse, controlle
   sendJson(res, result.ok ? 200 : 400, result);
 }
 
-async function handleSettings(req: IncomingMessage, res: ServerResponse, store: PluginStore, personaSync?: PersonaSync): Promise<void> {
+async function handleInfo(req: IncomingMessage, res: ServerResponse, pageInfo: () => Promise<PageInfo>): Promise<void> {
+  if (!trusted(req)) { sendJson(res, 403, { ok: false, error: 'forbidden' }); return; }
+  req.resume();
+  sendJson(res, 200, await pageInfo());
+}
+
+async function handleSettings(req: IncomingMessage, res: ServerResponse, store: PluginStore, personaSync?: PersonaSync, controller?: PluginController): Promise<void> {
   if (!trusted(req)) { sendJson(res, 403, { ok: false, error: 'forbidden' }); return; }
   if (req.method === 'GET') {
     req.resume();
@@ -107,8 +114,12 @@ async function handleSettings(req: IncomingMessage, res: ServerResponse, store: 
     return;
   }
   try {
-    const before = store.readSettings().dmPersona;
+    const prev = store.readSettings();
+    const before = prev.dmPersona;
     const saved = store.writeSettings(body);
+    // 流式输出是连接时定的：改了重新连接一下（几秒），照官方 QQ 插件「保存后重载」
+    const needReconnect = prev.streaming !== saved.streaming;
+    if (needReconnect && controller && store.readCredentials() !== null) void controller.handle({ action: 'retry' });
     // 人设改了：同步到 BuzBuzz（网页「机器人管理 → 人设」跟着变）；传不上时本机照样存，告诉插件页
     let personaError: string | undefined;
     if (personaSync && saved.dmPersona !== before) {

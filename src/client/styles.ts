@@ -59,6 +59,21 @@ const CSS = `
 .bbz-spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--dsw-alias-border-l2, #e5e5e5);
   border-top-color: var(--dsw-alias-brand, #1865ff); animation: bbz-spin 0.9s linear infinite; }
 @keyframes bbz-spin { to { transform: rotate(360deg); } }
+.bbz-setrow { display: flex; align-items: center; gap: 12px; padding: 10px 0;
+  border-top: 1px solid var(--dsw-alias-border-l2, #eee); }
+.bbz-setrow:first-of-type { border-top: none; }
+.bbz-setrow-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bbz-switch { position: relative; width: 36px; height: 20px; flex: none; border-radius: 10px; border: none; cursor: pointer; padding: 0;
+  background: var(--dsw-alias-border-l3, #d0d0d0); transition: background .15s; }
+.bbz-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: left .15s; }
+.bbz-switch.on { background: var(--dsw-alias-brand, #1865ff); }
+.bbz-switch.on::after { left: 18px; }
+.bbz-select { height: 32px; min-width: 200px; max-width: 280px; border-radius: var(--dsw-radius-sm, 8px); font: inherit; font-size: 13px;
+  border: 1px solid var(--dsw-alias-border-l3, #d9d9d9); background: var(--dsw-alias-bg-input, #fff);
+  color: var(--dsw-alias-label-primary, #1a1a1a); padding: 0 8px; }
+.bbz-mono { font-family: var(--dsw-font-mono, ui-monospace, Menlo, Consolas, monospace); font-size: 12px; word-break: break-all;
+  color: var(--dsw-alias-label-secondary, #666); }
 .bbz-plugin-open { height: 28px; padding: 0 12px; border-radius: var(--dsw-radius-sm, 8px); cursor: pointer;
   border: 1px solid var(--dsw-alias-border-l3, #d9d9d9); background: transparent; color: inherit; }
 `;

@@ -15,6 +15,12 @@ export const GROUPS_ENABLED = false;
 export const STATE_PATH = `${ROUTE_BASE}/state`;
 export const ACTION_PATH = `${ROUTE_BASE}/action`;
 export const SETTINGS_PATH = `${ROUTE_BASE}/settings`;
+/** 设置页的只读信息：工作目录 */
+export const INFO_PATH = `${ROUTE_BASE}/info`;
+
+export interface PageInfo {
+  workdir: string;
+}
 /** 导入原来的聊天记录：POST 一批（设置页解析好、分好批），宿主转交 BuzBuzz */
 export const IMPORT_PATH = `${ROUTE_BASE}/import`;
 /** 插件更新：GET 看有没有新版，POST 点「更新」 */
@@ -65,9 +71,11 @@ export interface PluginSettings {
   groupPersona: string;
   /** 在群聊里：只回复 @ 它 / 也可以主动说话 */
   groupMode: GroupMode;
+  /** 流式输出：边写边发（照官方 QQ 插件的「基础设置」，用户 2026-12-01） */
+  streaming: boolean;
 }
 
-export const DEFAULT_SETTINGS: PluginSettings = { dmPersona: '', groupPersona: '', groupMode: 'mention' };
+export const DEFAULT_SETTINGS: PluginSettings = { dmPersona: '', groupPersona: '', groupMode: 'mention', streaming: true };
 
 export const PERSONA_MAX = 4000;
 
