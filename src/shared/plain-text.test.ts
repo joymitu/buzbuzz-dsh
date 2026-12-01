@@ -8,8 +8,11 @@ describe('toPlainText', () => {
   it('流式发到一半只有半边星号也去掉', () => {
     expect(toPlainText('你的大西瓜叫**阿')).toBe('你的大西瓜叫阿');
   });
-  it('标题、引用、分隔线', () => {
-    expect(toPlainText('## 今天吃什么\n> 主人说的\n---\n吃面')).toBe('今天吃什么\n主人说的\n吃面');
+  it('标题去掉记号；分隔线换成空行；引用保留', () => {
+    expect(toPlainText('## 今天吃什么\n> 主人说的\n---\n吃面')).toBe('今天吃什么\n> 主人说的\n\n吃面');
+  });
+  it('代码块：去掉围栏，缩进和换行原样保留', () => {
+    expect(toPlainText('```python\ndef hello():\n    print("hi")\n```')).toBe('def hello():\n    print("hi")');
   });
   it('列表：* / + 换成 •，- 和数字不动', () => {
     expect(toPlainText('* 苹果\n+ 香蕉\n- 西瓜\n1. 第一')).toBe('• 苹果\n• 香蕉\n- 西瓜\n1. 第一');
