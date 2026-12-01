@@ -82,5 +82,6 @@ describe('PersonaSync（人设两边同步）', () => {
     expect(channelPrompt('小琳')).toContain('「小琳」');
     expect(channelPrompt(null)).toContain('不显示 Markdown');
     expect(channelPrompt(null)).toContain('不要主动提及');
+    expect(channelPrompt(null)).toContain('养的 AI');
   });
 });
