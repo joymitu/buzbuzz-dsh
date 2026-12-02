@@ -184,7 +184,7 @@ function ImportCard({ botName }: { botName: string }): ReactNode {
     h('p', { className: 'bbz-section-title' }, '导入聊天记录'),
     h('p', { className: 'bbz-hint' }, `把你以前和「${botName}」的私聊记录搬过来：聊天记录会出现在 BuzBuzz 的私聊里，机器人也会记得这些对话。`),
     h('div', { className: 'bbz-field' },
-      h('span', { className: 'bbz-label' }, '1. 复制提示词，在你电脑上的 DeepSeek Harness 里新建一个对话发给它，它会用 BuzBuzz 插件自带的脚本，把你们以前的私聊导出到桌面的 buzbuzz-chat.json'),
+      h('span', { className: 'bbz-label' }, '1. 复制提示词，在你电脑上的 DeepSeek Harness 里新建一个对话发给它，它会用 BuzBuzz 插件自带的脚本，把你们以前的私聊导出到桌面的 buzbuzz-chat.json。中途它会问你是否允许，点「允许一次」就行'),
       h('textarea', { className: 'bbz-textarea bbz-textarea-sm', readOnly: true, value: importPrompt() }),
       h('div', { className: 'bbz-row', style: { justifyContent: 'flex-start' } },
         h('button', { className: 'bbz-btn', onClick: () => void copyText(importPrompt()).then((ok) => setCopied(ok ? '已复制' : '复制失败，请手动选中复制')) }, '复制提示词'),
