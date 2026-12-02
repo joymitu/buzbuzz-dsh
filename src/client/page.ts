@@ -1,6 +1,6 @@
 /**
  * BuzBuzz 插件页（设置页栏目、左边栏页面共用同一个组件）。
- * 照 BuzBuzz 仓库交接包《养鱼一期-界面设计稿》§11：未连接直接显示二维码；已连接只留「人设」和「在群聊里」。
+ * 照 BuzBuzz 仓库交接包《养大肥鱼一期-界面设计稿》§11：未连接只显示二维码；绑定后下面才有人设、基础设置、导入聊天记录。
  */
 import { createElement as h, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
@@ -93,8 +93,9 @@ export function BuzBuzzPanel(): ReactNode {
         run,
       })
       : h(StatusCard, { state, run, onManual: () => setManual(true), onRefresh: refresh }),
-    // 照官方 QQ 插件：上面是绑定区，下面的设置一直显示（没绑定也能先设好；用户 2026-12-01「我们底下啥也没有」）
-    h(SettingsCard),
+    // 人设、基础设置只在绑定过机器人后显示（用户 2026-12-02：还没绑定就不要人设框和基础设置；推翻 12-01「一直显示」）。
+    // 扫码中、手动填写中都不显示；连接中 / 已停下（本机有凭据）照旧显示
+    state.phase === 'binding' || showManual ? null : h(SettingsCard),
     state.phase === 'connected' ? h(ImportCard, { botName: state.bot?.name ?? '机器人' }) : null,
   );
 }
