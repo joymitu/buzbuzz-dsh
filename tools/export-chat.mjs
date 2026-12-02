@@ -1,4 +1,4 @@
-// 导出「主人和机器人以前的私聊」，给 BuzBuzz 的「导入原来的聊天记录」用（格式 buzbuzz-chat-v1）。
+// 导出「主人和机器人以前的私聊」，给 BuzBuzz 的「导入聊天记录」用（格式 buzbuzz-chat-v1）。
 // 由用户让自己电脑上的 DeepSeek Harness 运行；BuzBuzz 和插件本身不读这些文件。
 // 只读不写（除了最后那一个输出文件），不打印任何密钥。
 //
@@ -116,7 +116,7 @@ for (const dir of existsSync(join(home, '.dsh', 'profiles')) ? readdirSync(join(
 // 2. 当前每个私聊对应的会话。
 const prefsFile = join(home, '.dsh-qqbot', 'model-prefs.json');
 if (!existsSync(prefsFile)) {
-  console.error('没找到原来的聊天记录：这台电脑上的 DeepSeek Harness 没有用聊天插件和人私聊过。');
+  console.error('没找到可以导入的聊天记录：这台电脑上的 DeepSeek Harness 没有用聊天插件和人私聊过。');
   process.exit(1);
 }
 const ids = JSON.parse(readText(prefsFile)).sessionIds ?? {};

@@ -3,11 +3,11 @@
  *   GET  /buzbuzz/im-buzbuzz/state     插件状态（不含密钥）
  *   POST /buzbuzz/im-buzbuzz/action    刷新二维码 / 手动填写 / 断开 / 更换机器人 / 重试
  *   GET|POST /buzbuzz/im-buzbuzz/settings  人设、群聊方式
- *   POST /buzbuzz/im-buzbuzz/import        导入原来的聊天记录（设置页解析好的一批，转交 BuzBuzz）
+ *   POST /buzbuzz/im-buzbuzz/import        导入聊天记录（设置页解析好的一批，转交 BuzBuzz）
  *   GET|POST /buzbuzz/im-buzbuzz/update    插件有没有新版 / 点「更新」
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { ACTION_PATH, IMPORT_PATH, INFO_PATH, SETTINGS_PATH, STATE_PATH, UPDATE_PATH, type PageInfo, type PluginAction } from '../shared/buzbuzz-protocol.ts';
+import { ACTION_PATH, IMPORT_PATH, SETTINGS_PATH, STATE_PATH, UPDATE_PATH, type PluginAction } from '../shared/buzbuzz-protocol.ts';
 import type { PluginUpdater } from './updater.ts';
 import type { ImportedHistory } from './imported-history.ts';
 import type { PluginController } from './controller.ts';
@@ -28,14 +28,13 @@ const MAX_BODY_BYTES = 32 * 1024;
 /** 导入一批：设置页按约 400KB 分批，留点余量 */
 const MAX_IMPORT_BYTES = 1024 * 1024;
 
-export function registerRoutes(webServer: WebServerLike, controller: PluginController, store: PluginStore, history?: ImportedHistory, updater?: PluginUpdater, personaSync?: PersonaSync, pageInfo?: () => Promise<PageInfo>): () => void {
+export function registerRoutes(webServer: WebServerLike, controller: PluginController, store: PluginStore, history?: ImportedHistory, updater?: PluginUpdater, personaSync?: PersonaSync): () => void {
   const disposers = [
     ...(updater ? [webServer.register({ kind: 'exact', path: UPDATE_PATH, handler: (req, res) => handleUpdate(req, res, updater) })] : []),
     ...(history ? [webServer.register({ kind: 'exact', path: IMPORT_PATH, handler: (req, res) => handleImport(req, res, history) })] : []),
     webServer.register({ kind: 'exact', path: STATE_PATH, handler: (req, res) => handleState(req, res, controller) }),
     webServer.register({ kind: 'exact', path: ACTION_PATH, handler: (req, res) => handleAction(req, res, controller) }),
     webServer.register({ kind: 'exact', path: SETTINGS_PATH, handler: (req, res) => handleSettings(req, res, store, personaSync, controller) }),
-    ...(pageInfo ? [webServer.register({ kind: 'exact', path: INFO_PATH, handler: (req, res) => handleInfo(req, res, pageInfo) })] : []),
   ];
   return () => { for (const d of disposers) d(); };
 }
@@ -90,12 +89,6 @@ async function handleAction(req: IncomingMessage, res: ServerResponse, controlle
   if (action === null) { sendJson(res, 400, { ok: false, error: '不支持的操作' }); return; }
   const result = await controller.handle(action);
   sendJson(res, result.ok ? 200 : 400, result);
-}
-
-async function handleInfo(req: IncomingMessage, res: ServerResponse, pageInfo: () => Promise<PageInfo>): Promise<void> {
-  if (!trusted(req)) { sendJson(res, 403, { ok: false, error: 'forbidden' }); return; }
-  req.resume();
-  sendJson(res, 200, await pageInfo());
 }
 
 async function handleSettings(req: IncomingMessage, res: ServerResponse, store: PluginStore, personaSync?: PersonaSync, controller?: PluginController): Promise<void> {

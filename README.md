@@ -41,9 +41,9 @@ npx @deepseek-ai/dsh --profile <名字>
 
 有新版本时插件页上方会提示，点「更新」就会自动装好新版，重启 DeepSeek Harness 后生效。
 
-## 导入原来的聊天记录
+## 导入聊天记录
 
-连上 BuzBuzz 以后，插件页有一张「导入原来的聊天记录」（BuzBuzz 网页「机器人管理」里也有一样的入口）：
+连上 BuzBuzz 以后，插件页有一张「导入聊天记录」（BuzBuzz 网页「机器人管理」里也有一样的入口）：
 
 1. 点「复制提示词」，在 DeepSeek Harness 里新建一个对话发给它。它会运行插件自带的导出脚本（`tools/export-chat.mjs`），把你们以前的私聊导出到桌面的 `buzbuzz-chat.json`。认不出是谁的旧私聊会先列给你看，你确认是自己的才导；
 2. 在插件页选中桌面上的 `buzbuzz-chat.json`（里面是你们完整的私聊，导入前可以先打开看看），点「导入」。

@@ -15,13 +15,8 @@ export const GROUPS_ENABLED = false;
 export const STATE_PATH = `${ROUTE_BASE}/state`;
 export const ACTION_PATH = `${ROUTE_BASE}/action`;
 export const SETTINGS_PATH = `${ROUTE_BASE}/settings`;
-/** 设置页的只读信息：工作目录 */
-export const INFO_PATH = `${ROUTE_BASE}/info`;
 
-export interface PageInfo {
-  workdir: string;
-}
-/** 导入原来的聊天记录：POST 一批（设置页解析好、分好批），宿主转交 BuzBuzz */
+/** 导入聊天记录：POST 一批（设置页解析好、分好批），宿主转交 BuzBuzz */
 export const IMPORT_PATH = `${ROUTE_BASE}/import`;
 /** 插件更新：GET 看有没有新版，POST 点「更新」 */
 export const UPDATE_PATH = `${ROUTE_BASE}/update`;
@@ -92,7 +87,7 @@ export interface ActionResponse {
   error?: string;
 }
 
-/** 导入原来的聊天记录：一批（格式见 chat-import.ts） */
+/** 导入聊天记录：一批（格式见 chat-import.ts） */
 export interface ImportBatchRequest {
   messages: Array<{ from: 'user' | 'bot'; content: string; timestamp: number }>;
 }

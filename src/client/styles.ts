@@ -72,8 +72,6 @@ const CSS = `
 .bbz-select { height: 32px; min-width: 200px; max-width: 280px; border-radius: var(--dsw-radius-sm, 8px); font: inherit; font-size: 13px;
   border: 1px solid var(--dsw-alias-border-l3, #d9d9d9); background: var(--dsw-alias-bg-input, #fff);
   color: var(--dsw-alias-label-primary, #1a1a1a); padding: 0 8px; }
-.bbz-mono { font-family: var(--dsw-font-mono, ui-monospace, Menlo, Consolas, monospace); font-size: 12px; word-break: break-all;
-  color: var(--dsw-alias-label-secondary, #666); }
 .bbz-plugin-open { height: 28px; padding: 0 12px; border-radius: var(--dsw-radius-sm, 8px); cursor: pointer;
   border: 1px solid var(--dsw-alias-border-l3, #d9d9d9); background: transparent; color: inherit; }
 `;

@@ -18,8 +18,6 @@ import { createImplicitMention } from './buzbuzz/proactive.ts';
 import { registerRoutes, type WebServerLike } from './buzbuzz/routes.ts';
 import { bindApiBase, botApiBase } from './buzbuzz/site.ts';
 import { PluginStore, scopePrompt } from './buzbuzz/store.ts';
-import { resolveAgentCwd } from './shared/dirs.ts';
-import type { PageInfo } from './shared/buzbuzz-protocol.ts';
 import { ImportedHistory } from './buzbuzz/imported-history.ts';
 import { PersonaSync, channelPrompt } from './buzbuzz/persona-sync.ts';
 import { createSummarizer } from './buzbuzz/summarizer.ts';
@@ -68,8 +66,6 @@ export function apply(ctx: Context, config: ImQQBotConfig): void {
   const updater = new PluginUpdater(logger);
   // 人设跟 BuzBuzz 网页「机器人管理 → 人设」互相同步（以 BuzBuzz 上的为准）
   const personaSync = new PersonaSync({ store, home: PLUGIN_HOME, botApiBase: botApiBase(), userAgent, logger });
-  // 设置页的工作目录（只读）：照官方 QQ 插件的设置页
-  const pageInfo = async (): Promise<PageInfo> => ({ workdir: resolveAgentCwd(config.cwd) });
 
   const runtime: NonNullable<ImQQBotConfig['runtime']> = {
     scopePrompt: (scope) => {
@@ -134,7 +130,7 @@ export function apply(ctx: Context, config: ImQQBotConfig): void {
   c.inject(['webServer'], (scoped) => {
     const webServer = (scoped as unknown as { webServer?: unknown }).webServer as WebServerLike | undefined;
     if (webServer === undefined || typeof webServer.register !== 'function') return;
-    const dispose = registerRoutes(webServer, ctl, store, history, updater, personaSync, pageInfo);
+    const dispose = registerRoutes(webServer, ctl, store, history, updater, personaSync);
     (scoped as ScopedCtx).effect(() => dispose, 'im-buzbuzz.routes');
   });
 

@@ -1,5 +1,5 @@
 /**
- * 导入原来的聊天记录（docs/机器人-后端契约.md §5.6.1）：用户把提示词发给自己电脑上的 DeepSeek Harness，让它运行插件自带的
+ * 导入聊天记录（docs/机器人-后端契约.md §5.6.1）：用户把提示词发给自己电脑上的 DeepSeek Harness，让它运行插件自带的
  * 导出脚本（tools/export-chat.mjs）生成规定格式的 JSON；这里解析、校验，再分批交给后端。BuzBuzz 和插件不读用户电脑上的东西（用户 2026-11-30）。
  *
  * 格式 buzbuzz-chat-v1：

@@ -8,7 +8,6 @@ import {
   DEFAULT_SETTINGS,
   PERSONA_MAX,
   IMPORT_PATH,
-  INFO_PATH,
   SETTINGS_PATH,
   GROUPS_ENABLED,
   STATE_PATH,
@@ -16,7 +15,6 @@ import {
   type ActionResponse,
   type BotProfile,
   type PluginAction,
-  type PageInfo,
   type PluginSettings,
   type PluginState,
   type ImportBatchResult,
@@ -133,7 +131,7 @@ function UpdateBanner(): ReactNode {
   );
 }
 
-// ── 导入原来的聊天记录（用户 2026-11-30：给提示词让用户发给自己的 DSH，DSH 从自己的会话记录里打包成文件；我们只解析；BuzBuzz 网页「机器人管理」里有一样的入口） ──
+// ── 导入聊天记录（用户 2026-11-30：给提示词让用户发给自己的 DSH，DSH 从自己的会话记录里打包成文件；我们只解析；BuzBuzz 网页「机器人管理」里有一样的入口） ──
 
 
 function fmtDay(ms: number): string {
@@ -183,7 +181,7 @@ function ImportCard({ botName }: { botName: string }): ReactNode {
   };
 
   return h('div', { className: 'bbz-card' },
-    h('p', { className: 'bbz-section-title' }, '导入原来的聊天记录'),
+    h('p', { className: 'bbz-section-title' }, '导入聊天记录'),
     h('p', { className: 'bbz-hint' }, `把你以前和「${botName}」的私聊记录搬过来：聊天记录会出现在 BuzBuzz 的私聊里，机器人也会记得这些对话。`),
     h('div', { className: 'bbz-field' },
       h('span', { className: 'bbz-label' }, '1. 复制提示词，在你电脑上的 DeepSeek Harness 里新建一个对话发给它，它会用 BuzBuzz 插件自带的脚本，把你们以前的私聊导出到桌面的 buzbuzz-chat.json'),
@@ -384,12 +382,6 @@ function SettingsCard(): ReactNode {
   const [status, setStatus] = useState<{ kind: 'idle' } | { kind: 'saving' } | { kind: 'saved'; warn?: string; reconnect?: boolean } | { kind: 'error'; text: string }>({ kind: 'idle' });
   // 人设跟 BuzBuzz 网页「机器人管理 → 人设」互相同步：网页那边改了，回到这页（或每 5 秒）重新读一次；正在改、没保存时不打断
   const dirtyRef = useRef(false);
-  const [info, setInfo] = useState<PageInfo | null>(null);
-
-  useEffect(() => {
-    void fetch(INFO_PATH, { cache: 'no-store' }).then(r => r.json()).then((b: PageInfo) => setInfo(b)).catch(() => setInfo(null));
-  }, []);
-
   useEffect(() => {
     let alive = true;
     const load = async (first: boolean): Promise<void> => {
@@ -466,17 +458,11 @@ function SettingsCard(): ReactNode {
       title: '也可以主动说话', note: '有人叫它的名字时也会接话，偶尔自己插一句。每个频道每小时最多 5 句；社区关掉「允许机器人主动发言」时不生效',
     }),
 
-    // 基础设置、工作目录（照官方 QQ 插件的设置页；用户 2026-12-01：不要选模型、显示工具调用结果；群聊、服务范围一期不放）
+    // 基础设置（照官方 QQ 插件的设置页；用户 2026-12-01：不要选模型、显示工具调用结果、工作目录；群聊、服务范围一期不放）
     h('p', { className: 'bbz-section-title', style: { marginTop: 8 } }, '基础设置'),
     h('div', null,
       h(SwitchRow, { title: '流式输出', note: '边写边发，回复一段一段出现', on: settings.streaming, onChange: v => patch({ streaming: v }) }),
     ),
-    info?.workdir ? h('p', { className: 'bbz-section-title', style: { marginTop: 12 } }, '工作目录') : null,
-    info?.workdir ? h('div', { className: 'bbz-field' },
-      h('span', { className: 'bbz-mono' }, info.workdir),
-      h('span', { className: 'bbz-small' }, '它读写文件、导出聊天记录都在这个文件夹里（只读）'),
-    ) : null,
-
     h('div', { className: 'bbz-actions', style: { marginTop: 12 } },
       status.kind === 'saved' && !dirty ? h('span', { className: status.warn ? 'bbz-error' : 'bbz-small' },
         status.warn ?? (status.reconnect ? '已保存，正在重新连接一下，几秒后生效' : '已保存，下一条消息就生效')) : null,
