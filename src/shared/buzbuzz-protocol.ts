@@ -72,7 +72,7 @@ export interface PluginSettings {
 
 export const DEFAULT_SETTINGS: PluginSettings = { dmPersona: '', groupPersona: '', groupMode: 'mention', streaming: true };
 
-export const PERSONA_MAX = 4000;
+export const PERSONA_MAX = 2000;
 
 /** 设置页能发的动作 */
 export type PluginAction =
