@@ -18,6 +18,8 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import * as zlib from 'node:zlib';
+// 机器人以前的回复里常有 **加粗**、## 标题：BuzBuzz 不显示 Markdown，导进去会原样露出记号。用插件发消息时同一套去记号规则（用户 2026-12-02 测导入时发现）
+import { toPlainText } from '../lib/shared/plain-text.js';
 
 if (typeof zlib.zstdDecompressSync !== 'function') {
   console.error('这个 Node 太旧，解不开会话记录。请用 DeepSeek Harness 自带的 Node 运行（安装目录 resources/runtime/primary-runtime/dependencies/node/bin 下）。');
@@ -96,7 +98,7 @@ function sessionMessages(file) {
     if (r.type === 'user/message' && r.data?.role === 'user' && r.data?.source?.kind === 'user') {
       msgs.push({ id: r.data.id, time: r.time, from: 'me', raw: text(r.data), text: cleanUser(text(r.data)) });
     } else if (r.type === 'assistant/message' && r.data?.message?.role === 'assistant') {
-      const t = text(r.data.message).trim();
+      const t = toPlainText(text(r.data.message)).trim();
       if (t) msgs.push({ id: r.data.message.id, time: r.time, from: 'bot', text: t });
     }
   }
