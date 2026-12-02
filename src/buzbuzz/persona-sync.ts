@@ -126,9 +126,11 @@ export class PersonaSync {
  * 改成跟 QQ 一样始终带场景说明。BuzBuzz 不显示 Markdown（插件发出前会去掉记号），所以这里让模型直接写纯文字。
  */
 export function channelPrompt(botName: string | null): string {
-  const name = botName?.trim() ? `（你在 BuzBuzz 上的名字是「${botName.trim()}」）` : '';
+  // 用户 2026-12-02：只写「你是养的 AI」时，名字叫「大肥鱼」的机器人分不清谁是鱼，把主人叫成「累坏了的鱼」。把谁是谁写死
+  const you = botName?.trim() ? `你就是「${botName.trim()}」` : '你';
   return [
-    `你是创建者在 BuzBuzz 上养的 AI，现在正在和创建者私聊${name}。`,
+    `${you}，是对方在 BuzBuzz 上养的 AI。对方是创建你、养你的人（你的主人），现在你们在私聊。`,
+    `名字、身份说的都是你自己，不是对方；不要把你的名字、设定安到对方身上。`,
     '',
     '请遵守以下约定：',
     // 用户 2026-12-01：定位是「养的 AI」，不是助手——没设人设时它会自称「助手」、打招呼问「有什么能帮你」
