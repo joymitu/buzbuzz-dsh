@@ -193,6 +193,19 @@ describe('PluginController', () => {
     expect(controller.getState()).toMatchObject({ phase: 'connected', bot: { name: '肥啾2' } });
   });
 
+  it('能不能导入聊天记录：READY 带 import_allowed，之后资料更新不带也沿用（BuzBuzz V70，用户 2026-12-02）', async () => {
+    const { controller, hooks } = setup({ creds: true });
+    controller.start();
+    await tick();
+    hooks().onReady(parseBotProfile({ name: '肥啾', avatar_url: null, import_allowed: false }));
+    expect(controller.getState()).toMatchObject({ phase: 'connected', bot: { importAllowed: false } });
+    hooks().onProfileUpdate(parseBotProfile({ name: '肥啾2', avatar_url: null })!);
+    expect(controller.getState()).toMatchObject({ phase: 'connected', bot: { name: '肥啾2', importAllowed: false } });
+    // 老后端不给这个字段：undefined，插件页照旧显示导入
+    expect(parseBotProfile({ name: 'x' })?.importAllowed).toBeUndefined();
+    await controller.dispose();
+  });
+
   it('回话出错（没配模型密钥）：插件页提醒，重连后还在，回话成功就消失', async () => {
     const { controller, hooks } = setup({ creds: true });
     controller.start();

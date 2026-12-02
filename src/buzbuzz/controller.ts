@@ -281,8 +281,11 @@ export class PluginController {
         this.lastReplyIssue = issue;
         if (this.state.phase === 'connected') this.state = { ...this.state, replyIssue: issue };
       },
-      onProfileUpdate: (profile) => {
+      onProfileUpdate: (incoming) => {
         if (gen !== this.generation) return;
+        // BOT_PROFILE_UPDATE 不带「能不能导入」（创建时定了就不变），沿用 READY 给的
+        const prevImport = currentBot(this.state)?.importAllowed;
+        const profile: BotProfile = incoming.importAllowed === undefined && prevImport !== undefined ? { ...incoming, importAllowed: prevImport } : incoming;
         this.saveProfile(profile);
         this.opts.onBotProfile?.(profile, false);
         if (this.state.phase === 'connected' || this.state.phase === 'connecting' || this.state.phase === 'stopped') {

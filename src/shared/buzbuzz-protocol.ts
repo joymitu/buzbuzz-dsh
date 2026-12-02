@@ -36,6 +36,11 @@ export interface BotProfile {
   bio?: string | null;
   /** 人设（BuzBuzz 后端 V69）：undefined = 老后端没给这个字段 */
   persona?: string;
+  /**
+   * 能不能导入聊天记录（BuzBuzz 后端 V70，只在 READY 里有）：创建时选了「导入聊天记录」才是 true，
+   * 选「作为新机器人创建」的不能导（不然记忆会错乱）。undefined = 老后端没给，照旧显示导入。
+   */
+  importAllowed?: boolean;
   /** 创建者在 BuzBuzz 的名字（「已连接到 BuzBuzz · 创建者：xx」） */
   ownerName?: string | null;
 }

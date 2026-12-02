@@ -96,7 +96,8 @@ export function BuzBuzzPanel(): ReactNode {
     // 人设、基础设置只在绑定过机器人后显示（用户 2026-12-02：还没绑定就不要人设框和基础设置；推翻 12-01「一直显示」）。
     // 扫码中、手动填写中都不显示；连接中 / 已停下（本机有凭据）照旧显示
     state.phase === 'binding' || showManual ? null : h(SettingsCard),
-    state.phase === 'connected' ? h(ImportCard, { botName: state.bot?.name ?? '机器人' }) : null,
+    // 导入聊天记录只给创建时选了导入的机器人（BuzBuzz V70）；老后端不给这个字段时照旧显示
+    state.phase === 'connected' && state.bot?.importAllowed !== false ? h(ImportCard, { botName: state.bot?.name ?? '机器人' }) : null,
   );
 }
 
