@@ -54,8 +54,14 @@ const CSS = `
 .bbz-choice { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; cursor: pointer; }
 .bbz-choice input { margin-top: 3px; }
 .bbz-actions { display: flex; align-items: center; gap: 12px; justify-content: flex-end; }
-.bbz-confirm { margin-top: 12px; padding: 12px; border-radius: var(--dsw-radius-sm, 8px);
-  background: var(--dsw-alias-bg-layer-3, #f5f5f5); display: flex; flex-direction: column; gap: 8px; }
+.bbz-mask { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.35);
+  display: flex; align-items: center; justify-content: center; padding: 16px; }
+.bbz-dialog { width: 360px; max-width: 100%; box-sizing: border-box; padding: 20px; border-radius: var(--dsw-radius-md, 12px);
+  background: var(--dsw-alias-bg-layer-1, #fff); color: var(--dsw-alias-label-primary, #1a1a1a);
+  box-shadow: 0 8px 32px rgba(0,0,0,.18); }
+.bbz-dialog-title { font-size: 15px; font-weight: 600; margin: 0 0 8px; }
+.bbz-danger-fill { background: var(--dsw-alias-danger, #e5484d); border-color: var(--dsw-alias-danger, #e5484d); color: #fff; }
+.bbz-danger-fill:hover { background: var(--dsw-alias-danger, #e5484d); opacity: .9; }
 .bbz-spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--dsw-alias-border-l2, #e5e5e5);
   border-top-color: var(--dsw-alias-brand, #1865ff); animation: bbz-spin 0.9s linear infinite; }
 @keyframes bbz-spin { to { transform: rotate(360deg); } }

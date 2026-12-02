@@ -310,16 +310,20 @@ function ConnectedCard({ bot, appId, issue, run, onRefresh }: {
       h('button', { className: 'bbz-btn', onClick: () => setConfirm('change') }, '更换机器人'),
       h('button', { className: 'bbz-btn bbz-danger', onClick: () => setConfirm('disconnect') }, '解绑'),
     ),
-    confirm === null ? null : h('div', { className: 'bbz-confirm' },
-      h('p', { className: 'bbz-hint' }, confirm === 'change'
-        ? `换成另一个机器人？「${name}」会在 BuzBuzz 上显示离线，之后还可以再连回来。`
-        : `确定解绑吗？解绑后「${name}」立即下线，插件回到扫码绑定。它还在 BuzBuzz 上，发给它的消息先暂存（最多 24 小时），之后可以再绑回来。`),
-      h('div', { className: 'bbz-actions' },
-        h('button', { className: 'bbz-btn', onClick: () => setConfirm(null) }, '取消'),
-        h('button', {
-          className: `bbz-btn ${confirm === 'disconnect' ? 'bbz-danger' : 'bbz-primary'}`,
-          onClick: () => { setConfirm(null); void run({ action: confirm }); },
-        }, confirm === 'change' ? '更换' : '解绑'),
+    // 用户 2026-12-02：点了解绑没看到提示（原来是卡片底下一小块，不显眼）。改成居中弹窗，照官方 QQ 插件的「确定解绑吗？」
+    confirm === null ? null : h('div', { className: 'bbz-mask', onClick: () => setConfirm(null) },
+      h('div', { className: 'bbz-dialog', role: 'alertdialog', 'aria-modal': true, onClick: (e: { stopPropagation: () => void }) => e.stopPropagation() },
+        h('p', { className: 'bbz-dialog-title' }, confirm === 'change' ? '换成另一个机器人？' : '确定解绑吗？'),
+        h('p', { className: 'bbz-hint' }, confirm === 'change'
+          ? `「${name}」会立即下线，插件回到扫码绑定，可以选别的机器人。之后还可以再连回来。`
+          : `解绑后「${name}」立即下线，插件回到扫码绑定。它还在 BuzBuzz 上，之后可以再绑回来。`),
+        h('div', { className: 'bbz-actions', style: { marginTop: 16 } },
+          h('button', { className: 'bbz-btn', onClick: () => setConfirm(null) }, '取消'),
+          h('button', {
+            className: `bbz-btn ${confirm === 'disconnect' ? 'bbz-danger-fill' : 'bbz-primary'}`,
+            onClick: () => { setConfirm(null); void run({ action: confirm }); },
+          }, confirm === 'change' ? '更换' : '解绑'),
+        ),
       ),
     ),
   );
