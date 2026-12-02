@@ -97,6 +97,12 @@ export class PluginController {
   /** 插件 apply 时调用：有凭据就连，没有就开始绑定 */
   start(): void {
     const creds = this.opts.store.readCredentials();
+    if (creds?.replaced) {
+      // 上次被别的设备顶掉了：不自动连（免得把那边顶下来），等用户点「重新扫码绑定」
+      const stop = REASON_MAP.BUZBUZZ_REPLACED!;
+      this.state = { phase: 'stopped', appId: creds.appId, bot: creds.bot ?? null, reason: stop.reason, message: stop.message };
+      return;
+    }
     // 开机时 DSH 常比网络先起来：连不上服务器就隔一会儿再试，不停在「连不上」
     if (creds) this.connect(creds, false, true);
     else this.startBinding();
@@ -119,7 +125,8 @@ export class PluginController {
           const old = this.opts.store.readCredentials();
           await this.stopCurrentGateway();
           // 不等它：回扫码页不能卡住；告诉不到也只是网页上晚 60 秒显示离线
-          if (old) void this.opts.notifyOffline?.(old.appId, old.appSecret).catch(() => undefined);
+          // 已经被别的设备顶掉了就不说（在线的是那边）
+          if (old && !old.replaced) void this.opts.notifyOffline?.(old.appId, old.appSecret).catch(() => undefined);
           this.opts.store.clearCredentials();
           this.forgetLocalPersona();
           this.startBinding();
@@ -303,6 +310,14 @@ export class PluginController {
         }
         const stop = classifyStop(code, reason);
         this.state = { phase: 'stopped', appId: creds.appId, bot, reason: stop.reason, message: stop.message };
+        if (stop.reason === 'replaced') {
+          try {
+            const cur = this.opts.store.readCredentials();
+            if (cur && cur.appId === creds.appId) this.opts.store.writeCredentials({ ...cur, replaced: true });
+          } catch (err) {
+            this.opts.logger.warn(`im-buzbuzz: 记「已被顶掉」失败: ${errText(err)}`);
+          }
+        }
         // SDK 已经放弃重连；把子插件也停掉，免得残留
         void this.stopCurrentGateway();
       },

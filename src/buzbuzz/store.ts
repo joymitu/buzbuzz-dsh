@@ -27,6 +27,11 @@ export interface StoredCredentials {
   ownerOpenid?: string;
   /** 最近一次知道的机器人资料（连上之前设置页先显示它） */
   bot?: BotProfile;
+  /**
+   * 被另一台电脑 / 另一个 DSH 顶掉了（BUZBUZZ_REPLACED）。开机不再自动连，插件页显示「已在其他设备连接」，
+   * 不然两边谁重启谁就把机器人抢回来、来回互顶（用户 2026-12-02 问解绑流程闭环）。重新扫码 / 手动填写会写新的凭据，这个标记跟着没了。
+   */
+  replaced?: boolean;
 }
 
 export class PluginStore {
@@ -52,6 +57,7 @@ export class PluginStore {
     if (typeof r.ownerOpenid === 'string' && r.ownerOpenid !== '') out.ownerOpenid = r.ownerOpenid;
     const bot = parseBot(r.bot);
     if (bot !== null) out.bot = bot;
+    if (r.replaced === true) out.replaced = true;
     return out;
   }
 

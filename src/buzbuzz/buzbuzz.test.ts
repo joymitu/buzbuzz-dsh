@@ -240,6 +240,38 @@ describe('PluginController', () => {
     await controller.dispose();
   });
 
+  it('被别的设备顶掉后重启 DSH：不自动连回去（免得互相顶），显示已在其他设备连接；重新扫码后正常（用户 2026-12-02）', async () => {
+    const first = setup({ creds: true });
+    first.controller.start();
+    await tick();
+    first.hooks().onReady({ name: '肥啾', avatarUrl: null });
+    first.hooks().onDisconnected(4915, 'BUZBUZZ_REPLACED', false);
+    expect(first.store.readCredentials()?.replaced).toBe(true);
+    await first.controller.dispose();
+
+    // 「重启」：同一个目录再起一个控制器（setup 会重写凭据，这里直接用 store 里的）
+    const store = first.store;
+    const starts: string[] = [];
+    const offline = vi.fn(async () => {});
+    const ctl = new PluginController({
+      store,
+      bindClient: new BindClient({ base: 'b', userAgent: 't', fetch: async () => jsonRes(200, { status: 'pending' }) }),
+      startGateway: (c) => { starts.push(c.appId); return () => {}; },
+      verifyCredentials: async () => ({ ok: true }),
+      logger: silent,
+      notifyOffline: offline,
+    });
+    ctl.start();
+    await tick();
+    expect(starts).toEqual([]);
+    expect(ctl.getState()).toMatchObject({ phase: 'stopped', reason: 'replaced', bot: { name: '肥啾' } });
+    await ctl.handle({ action: 'change' });
+    expect(offline).not.toHaveBeenCalled();
+    expect(store.readCredentials()).toBeNull();
+    expect(ctl.getState().phase).toBe('binding');
+    await ctl.dispose();
+  });
+
   it('断线重连中 / 被顶掉', async () => {
     const { controller, hooks, stops } = setup({ creds: true });
     controller.start();
