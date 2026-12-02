@@ -47,6 +47,8 @@ export interface ControllerOptions {
   onHistoryChanged?: () => void;
   /** BuzBuzz 下发了机器人资料（含人设）：fromReady = 刚连上（persona-sync.ts） */
   onBotProfile?: (profile: BotProfile, fromReady: boolean) => void;
+  /** 解绑 / 更换：连接停掉之后告诉 BuzBuzz 这个机器人下线了（不等 60 秒），见 verify.ts createOfflineNotifier */
+  notifyOffline?: (appId: string, appSecret: string) => Promise<void>;
 }
 
 const DEFAULT_RESTART_AFTER_MS = 60_000;
@@ -113,11 +115,16 @@ export class PluginController {
       case 'change':
         // 断开连接、更换机器人都是：停掉连接、删掉本机凭据、回到扫码
         // （BuzBuzz 上的机器人还在，显示离线，以后可以再连）
-        await this.stopCurrentGateway();
-        this.opts.store.clearCredentials();
-        this.forgetLocalPersona();
-        this.startBinding();
-        return { ok: true };
+        {
+          const old = this.opts.store.readCredentials();
+          await this.stopCurrentGateway();
+          // 不等它：回扫码页不能卡住；告诉不到也只是网页上晚 60 秒显示离线
+          if (old) void this.opts.notifyOffline?.(old.appId, old.appSecret).catch(() => undefined);
+          this.opts.store.clearCredentials();
+          this.forgetLocalPersona();
+          this.startBinding();
+          return { ok: true };
+        }
       case 'retry': {
         const creds = this.opts.store.readCredentials();
         if (!creds) { this.startBinding(); return { ok: true }; }

@@ -22,7 +22,7 @@ import { ImportedHistory } from './buzbuzz/imported-history.ts';
 import { PersonaSync, channelPrompt } from './buzbuzz/persona-sync.ts';
 import { createSummarizer } from './buzbuzz/summarizer.ts';
 import { PluginUpdater } from './buzbuzz/updater.ts';
-import { createVerifier } from './buzbuzz/verify.ts';
+import { createOfflineNotifier, createVerifier } from './buzbuzz/verify.ts';
 import { clickableLink, isDesktopHost } from './setup/presenters.ts';
 import { renderQrSvgDataUrl } from './setup/qr-svg.ts';
 import type { Logger } from './types.ts';
@@ -113,6 +113,7 @@ export function apply(ctx: Context, config: ImQQBotConfig): void {
     bindClient: new BindClient({ base: bindApiBase(), userAgent }),
     startGateway,
     verifyCredentials: createVerifier(botApiBase(), userAgent),
+    notifyOffline: createOfflineNotifier(botApiBase(), userAgent),
     logger,
     renderQr: renderQrSvgDataUrl,
     onHistoryChanged: () => { void history.refresh(); },

@@ -160,6 +160,7 @@ describe('PluginController', () => {
     if (opts.creds) store.writeCredentials({ appId: '111', appSecret: 's', bot: { name: '旧名字', avatarUrl: null } });
     let hooks: GatewayHooks | null = null;
     const stops = vi.fn();
+    const offline = vi.fn(async (_appId: string, _secret: string) => {});
     const starts: string[] = [];
     const fetch: FetchLike = async (_url, init) => {
       if (init?.method === 'POST') return jsonRes(200, { taskId: 't', pollKey: 'k', connectUrl: 'https://x/c?task=t', expiresAt: new Date(Date.now() + 60_000).toISOString() });
@@ -172,9 +173,10 @@ describe('PluginController', () => {
       verifyCredentials: async (appId) => appId === '999999' ? { ok: true } : { ok: false, message: '编号或密钥不对' },
       logger: silent,
       renderQr: async () => 'data:svg',
+      notifyOffline: offline,
       ...(opts.restartAfterMs !== undefined ? { restartAfterMs: opts.restartAfterMs } : {}),
     });
-    return { store, controller, starts, stops, hooks: () => hooks! };
+    return { store, controller, starts, stops, offline, hooks: () => hooks! };
   }
   const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -277,6 +279,19 @@ describe('PluginController', () => {
     expect(stops).toHaveBeenCalled();
     expect(store.readCredentials()).toBeNull();
     expect(controller.getState().phase).toBe('binding');
+    await controller.dispose();
+  });
+
+  it('解绑 / 更换：先停掉连接，再用旧凭据告诉 BuzBuzz 下线（网页上不再挂 60 秒「在线」，用户 2026-12-02）', async () => {
+    const { controller, stops, offline } = setup({ creds: true });
+    controller.start();
+    await tick();
+    await controller.handle({ action: 'change' });
+    expect(offline).toHaveBeenCalledWith('111', 's');
+    expect(stops.mock.invocationCallOrder[0]).toBeLessThan(offline.mock.invocationCallOrder[0]);
+    // 没有凭据时（已经在扫码）不发
+    await controller.handle({ action: 'disconnect' });
+    expect(offline).toHaveBeenCalledTimes(1);
     await controller.dispose();
   });
 
