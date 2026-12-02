@@ -115,6 +115,7 @@ export class PluginController {
         // （BuzBuzz 上的机器人还在，显示离线，以后可以再连）
         await this.stopCurrentGateway();
         this.opts.store.clearCredentials();
+        this.forgetLocalPersona();
         this.startBinding();
         return { ok: true };
       case 'retry': {
@@ -173,6 +174,7 @@ export class PluginController {
       const creds: StoredCredentials = { appId: result.appId, appSecret: result.appSecret };
       if (result.ownerOpenid) creds.ownerOpenid = result.ownerOpenid;
       if (result.bot) creds.bot = result.bot;
+      this.forgetLocalPersona();
       try {
         this.opts.store.writeCredentials(creds);
       } catch (err) {
@@ -183,6 +185,20 @@ export class PluginController {
     }).catch((err: unknown) => {
       this.opts.logger.error(`im-buzbuzz: 绑定流程异常: ${errText(err)}`);
     });
+  }
+
+  /**
+   * 解绑、换机器人、新绑上一个机器人时清掉本机的人设（私聊、群聊两份）。人设跟着机器人走、存在 BuzBuzz 上，连上后由 BuzBuzz 下发。
+   * 用户 2026-12-02：扫码前在插件页随手填的「311」被带到了新建的机器人上——本机留着旧值，连上时碰到「BuzBuzz 上是空的」
+   * 就按老用户规则传了上去。老用户（升级前在插件页设过、一直连着）不经过这里，照旧传上去。
+   */
+  private forgetLocalPersona(): void {
+    try {
+      const s = this.opts.store.readSettings();
+      if (s.dmPersona !== '' || s.groupPersona !== '') this.opts.store.writeSettings({ ...s, dmPersona: '', groupPersona: '' });
+    } catch (err) {
+      this.opts.logger.warn(`im-buzbuzz: 清本机人设失败：${errText(err)}`);
+    }
   }
 
   private async showQr(gen: number, task: BindTask): Promise<void> {
@@ -208,6 +224,7 @@ export class PluginController {
     this.bindAbort = null;
     await this.stopCurrentGateway();
     const creds: StoredCredentials = { appId, appSecret };
+    this.forgetLocalPersona();
     try {
       this.opts.store.writeCredentials(creds);
     } catch (err) {

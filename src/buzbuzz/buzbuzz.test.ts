@@ -244,6 +244,24 @@ describe('PluginController', () => {
     expect(store.readCredentials()).toMatchObject({ appId: '222', appSecret: 'new', bot: { name: '肥啾' } });
   });
 
+  it('扫码前本机留着的人设不带到新绑的机器人上（用户 2026-12-02）', async () => {
+    const { controller, starts, store } = setup({ bindResult: true });
+    store.writeSettings({ ...store.readSettings(), dmPersona: '311', groupPersona: '群里的' });
+    controller.start();
+    await vi.waitFor(() => expect(starts).toEqual(['222']), { timeout: 5000, interval: 20 });
+    expect(store.readSettings()).toMatchObject({ dmPersona: '', groupPersona: '' });
+  });
+
+  it('解绑后清掉本机人设，别的设置不动', async () => {
+    const { controller, store } = setup({ creds: true });
+    store.writeSettings({ ...store.readSettings(), dmPersona: '旧机器人的人设', streaming: false });
+    controller.start();
+    await tick();
+    await controller.handle({ action: 'disconnect' });
+    expect(store.readSettings()).toMatchObject({ dmPersona: '', groupPersona: '', streaming: false });
+    await controller.dispose();
+  });
+
   it('未确认时一直是二维码', async () => {
     const { controller } = setup();
     controller.start();
