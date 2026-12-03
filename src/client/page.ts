@@ -63,7 +63,6 @@ async function postAction(action: PluginAction): Promise<ActionResponse> {
 
 export function BuzBuzzPanel(): ReactNode {
   const { loaded, refresh } = usePluginState();
-  const [manual, setManual] = useState(false);
 
   const run = useCallback(async (action: PluginAction): Promise<ActionResponse> => {
     const r = await postAction(action);
@@ -82,20 +81,13 @@ export function BuzBuzzPanel(): ReactNode {
   }
 
   const state = loaded.state;
-  const showManual = manual && (state.phase === 'binding' || state.phase === 'stopped');
   return h('div', { className: 'bbz-wrap' },
     h(UpdateBanner),
-    showManual
-      ? h(ManualForm, {
-        onDone: () => setManual(false),
-        // 从「已停下」那张卡进来的：点「改用扫码连接」就真的去扫码，而不是回到停下的卡
-        onQr: () => { setManual(false); if (state.phase === 'stopped') void run({ action: 'change' }); },
-        run,
-      })
-      : h(StatusCard, { state, run, onManual: () => setManual(true), onRefresh: refresh }),
+    // 「手动填写」用户 2026-12-03 去掉了：编号密钥用户拿不到，只会扫码
+    h(StatusCard, { state, run, onRefresh: refresh }),
     // 人设、基础设置只在绑定过机器人后显示（用户 2026-12-02：还没绑定就不要人设框和基础设置；推翻 12-01「一直显示」）。
-    // 扫码中、手动填写中都不显示；连接中 / 已停下（本机有凭据）照旧显示
-    state.phase === 'binding' || showManual ? null : h(SettingsCard),
+    // 扫码中不显示；连接中 / 已停下（本机有凭据）照旧显示
+    state.phase === 'binding' ? null : h(SettingsCard),
     // 导入聊天记录只给创建时选了导入的机器人（BuzBuzz V70）；老后端不给这个字段时照旧显示
     state.phase === 'connected' && state.bot?.importAllowed !== false ? h(ImportCard, { botName: state.bot?.name ?? '机器人' }) : null,
   );
@@ -223,15 +215,14 @@ function ImportCard({ botName }: { botName: string }): ReactNode {
 
 // ── 连接状态 ──
 
-function StatusCard({ state, run, onManual, onRefresh }: {
+function StatusCard({ state, run, onRefresh }: {
   state: PluginState;
   run: (a: PluginAction) => Promise<ActionResponse>;
-  onManual: () => void;
   onRefresh: () => void;
 }): ReactNode {
   switch (state.phase) {
     case 'binding':
-      return h(BindingCard, { state, run, onManual });
+      return h(BindingCard, { state, run });
     case 'connecting':
       return h(ConnectingCard, { state, run });
     case 'connected':
@@ -243,31 +234,29 @@ function StatusCard({ state, run, onManual, onRefresh }: {
         h('div', { className: 'bbz-row', style: { justifyContent: 'flex-start', marginTop: 12 } },
           state.reason === 'failed' ? h('button', { className: 'bbz-btn bbz-primary', onClick: () => void run({ action: 'retry' }) }, '重试') : null,
           h('button', { className: `bbz-btn${state.reason === 'failed' ? '' : ' bbz-primary'}`, onClick: () => void run({ action: 'change' }) }, '重新扫码绑定'),
-          h('button', { className: 'bbz-btn', onClick: onManual }, '手动填写'),
         ),
       );
   }
 }
 
-function BindingCard({ state, run, onManual }: {
+function BindingCard({ state, run }: {
   state: Extract<PluginState, { phase: 'binding' }>;
   run: (a: PluginAction) => Promise<ActionResponse>;
-  onManual: () => void;
 }): ReactNode {
   const qr = state.qr;
   return h('div', { className: 'bbz-card bbz-center' },
+    // 机器人被删后回到这里：最上面先说清楚（用户 2026-12-03）
+    state.notice ? h('p', { className: 'bbz-error', style: { marginTop: 0, marginBottom: 12 } }, state.notice) : null,
     qr?.svg
       ? h('img', { className: 'bbz-qr', src: qr.svg, alt: '连接 BuzBuzz 的二维码', width: 180, height: 180 })
       : h('div', { className: 'bbz-qr-empty' }, qr ? '二维码暂时显示不了' : h('div', { className: 'bbz-spinner' })),
     // 文案照官方 QQ 插件的绑定页（用户 2026-12-01）
-    state.notice ? h('p', { className: 'bbz-error', style: { marginTop: 0, marginBottom: 12 } }, state.notice) : null,
     h('p', { className: 'bbz-title' }, '扫码绑定 BuzBuzz 机器人'),
     h('p', { className: 'bbz-hint' }, '使用手机扫描二维码（已登录 BuzBuzz），选好或新建一个机器人完成绑定'),
     qr ? h('a', { className: 'bbz-link', href: qr.url, target: '_blank', rel: 'noreferrer' }, '二维码显示异常？在浏览器中打开') : null,
     state.error ? h('p', { className: 'bbz-error' }, `${state.error}，正在重试…`) : null,
     h('div', { className: 'bbz-row', style: { marginTop: 8 } },
       h('button', { className: 'bbz-btn', onClick: () => void run({ action: 'refresh' }) }, '刷新二维码'),
-      h('button', { className: 'bbz-btn', onClick: onManual }, '手动填写'),
     ),
     h('p', { className: 'bbz-small' }, '二维码过期会自动换新'),
   );
@@ -344,39 +333,6 @@ function BotHeader({ bot, appId, online }: { bot: BotProfile | null; appId: stri
       ),
       h('p', { className: 'bbz-small', style: { marginTop: 2 } },
         [online ? '已连接到 BuzBuzz' : 'BuzBuzz 机器人', `编号 ${appId}`, bot?.ownerName ? `创建者：${bot.ownerName}` : null].filter(Boolean).join(' · ')),
-    ),
-  );
-}
-
-// ── 手动填写 ──
-
-function ManualForm({ onDone, onQr, run }: { onDone: () => void; onQr: () => void; run: (a: PluginAction) => Promise<ActionResponse> }): ReactNode {
-  const [appId, setAppId] = useState('');
-  const [secret, setSecret] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const submit = async (): Promise<void> => {
-    setBusy(true);
-    setError(null);
-    const r = await run({ action: 'manual', appId, appSecret: secret });
-    setBusy(false);
-    if (r.ok) { setSecret(''); onDone(); } else setError(r.error ?? '保存失败');
-  };
-  return h('div', { className: 'bbz-card' },
-    h('p', { className: 'bbz-section-title' }, '手动填写'),
-    h('p', { className: 'bbz-small', style: { marginBottom: 12 } }, '编号和密钥在 BuzBuzz：机器人资料卡 →「机器人管理」→「连接信息」。'),
-    h('label', { className: 'bbz-field' },
-      h('span', { className: 'bbz-label' }, '编号（AppID）'),
-      h('input', { className: 'bbz-input', value: appId, inputMode: 'numeric', autoComplete: 'off', onChange: (e: { target: { value: string } }) => setAppId(e.target.value) }),
-    ),
-    h('label', { className: 'bbz-field' },
-      h('span', { className: 'bbz-label' }, '密钥（AppSecret）'),
-      h('input', { className: 'bbz-input', type: 'password', value: secret, autoComplete: 'off', onChange: (e: { target: { value: string } }) => setSecret(e.target.value) }),
-    ),
-    error ? h('p', { className: 'bbz-error' }, error) : null,
-    h('div', { className: 'bbz-actions', style: { marginTop: 8 } },
-      h('button', { className: 'bbz-link', onClick: onQr }, '改用扫码绑定'),
-      h('button', { className: 'bbz-btn bbz-primary', disabled: busy || appId.trim() === '' || secret.trim() === '', onClick: () => void submit() }, busy ? '正在验证…' : '保存'),
     ),
   );
 }
