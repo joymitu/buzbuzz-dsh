@@ -54,7 +54,7 @@ export interface ReplyIssue { code: string; text: string; at: number }
 
 export type PluginState =
   /** 未绑定：直接显示二维码；qr 为 null 表示正在取码 */
-  | { phase: 'binding'; qr: { url: string; svg?: string; expiresAt: number } | null; error?: string }
+  | { phase: 'binding'; qr: { url: string; svg?: string; expiresAt: number } | null; error?: string; notice?: string }
   /** 拿到凭据、正在连（含断线重连中） */
   | { phase: 'connecting'; appId: string; bot: BotProfile | null; since: number; reconnecting: boolean }
   | { phase: 'connected'; appId: string; bot: BotProfile | null; replyIssue?: ReplyIssue | null }

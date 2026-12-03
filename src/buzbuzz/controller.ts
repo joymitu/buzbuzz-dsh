@@ -72,6 +72,8 @@ export function classifyStop(code: number, reason: string): { reason: StopReason
 /** 第一次连接就失败：SDK 把换通行证的 HTTP 状态写在错误文字里（"Token fetch failed: HTTP 401 — {...}"） */
 export function classifyStartFailure(message: string): { reason: StopReason; message: string } {
   const serverMsg = /"message"\s*:\s*"([^"]+)"/.exec(message)?.[1];
+  // 机器人已在 BuzBuzz 删除（服务器回 100018：DSH 没开时被删，下次启动才发现）
+  if (/HTTP 401\b/.test(message) && /\b100018\b/.test(message)) return { ...REASON_MAP.BUZBUZZ_DELETED! };
   if (/HTTP 401\b/.test(message)) return { reason: 'auth', message: '编号或密钥不对（可能在 BuzBuzz 重置过密钥或删除了机器人），请重新连接' };
   if (/HTTP 403\b/.test(message)) return { reason: 'banned', message: serverMsg ?? '机器人已被封禁' };
   return { reason: 'failed', message: `连不上 BuzBuzz：${serverMsg ?? message}` };
@@ -82,6 +84,8 @@ export class PluginController {
   private bindAbort: AbortController | null = null;
   private stopGateway: (() => Promise<void> | void) | null = null;
   private generation = 0;
+  /** 扫码页顶上的说明（机器人被删后回到扫码页时用）：换新二维码时保留，重新开始扫码时清掉 */
+  private bindNotice: string | undefined;
   private disposed = false;
   private restartTimer: ReturnType<typeof setTimeout> | null = null;
   /** 最近一次回话出错（重连期间状态不是 connected，先存这里） */
@@ -171,19 +175,20 @@ export class PluginController {
 
   // ── 绑定 ──
 
-  private startBinding(): void {
+  private startBinding(notice?: string): void {
+    this.bindNotice = notice;
     this.bindAbort?.abort();
     const ctl = new AbortController();
     this.bindAbort = ctl;
     const gen = ++this.generation;
-    this.state = { phase: 'binding', qr: null };
+    this.state = { phase: 'binding', qr: null, ...(notice ? { notice } : {}) };
 
     void runBinding(this.opts.bindClient, ctl.signal, {
       onTask: (task) => { void this.showQr(gen, task); },
       onError: (message) => {
         if (gen !== this.generation) return;
         const qr = this.state.phase === 'binding' ? this.state.qr : null;
-        this.state = { phase: 'binding', qr, error: message };
+        this.state = { phase: 'binding', qr, error: message, ...(this.bindNotice ? { notice: this.bindNotice } : {}) };
       },
     }).then((result) => {
       if (result === null || gen !== this.generation || this.disposed) return;
@@ -208,6 +213,23 @@ export class PluginController {
    * 用户 2026-12-02：扫码前在插件页随手填的「311」被带到了新建的机器人上——本机留着旧值，连上时碰到「BuzBuzz 上是空的」
    * 就按老用户规则传了上去。老用户（升级前在插件页设过、一直连着）不经过这里，照旧传上去。
    */
+  /**
+   * 机器人在 BuzBuzz 删掉了（用户 2026-12-03）：它的人设、聊天记录都没了，本机凭据和人设留着也没用，
+   * 直接清掉、回扫码页，页面顶上说「机器人「xx」已被删除，请扫码重新绑定」。
+   */
+  private onBotDeleted(creds: StoredCredentials, bot: BotProfile | null): void {
+    const name = bot?.name ?? creds.bot?.name;
+    void this.stopCurrentGateway();
+    try {
+      const cur = this.opts.store.readCredentials();
+      if (cur && cur.appId === creds.appId) this.opts.store.clearCredentials();
+    } catch (err) {
+      this.opts.logger.warn(`im-buzbuzz: 清本机凭据失败: ${errText(err)}`);
+    }
+    this.forgetLocalPersona();
+    this.startBinding(name ? `机器人「${name}」已被删除，请扫码重新绑定` : '机器人已被删除，请扫码重新绑定');
+  }
+
   private forgetLocalPersona(): void {
     try {
       const s = this.opts.store.readSettings();
@@ -226,7 +248,7 @@ export class PluginController {
       this.opts.logger.warn(`im-buzbuzz: 二维码渲染失败（页面改显示链接）: ${errText(err)}`);
     }
     if (gen !== this.generation || this.state.phase !== 'binding') return;
-    this.state = { phase: 'binding', qr: { url: task.connectUrl, svg, expiresAt: task.expiresAt } };
+    this.state = { phase: 'binding', qr: { url: task.connectUrl, svg, expiresAt: task.expiresAt }, ...(this.bindNotice ? { notice: this.bindNotice } : {}) };
   }
 
   private async manual(appIdRaw: string, appSecretRaw: string): Promise<ActionResponse> {
@@ -311,6 +333,7 @@ export class PluginController {
           return;
         }
         const stop = classifyStop(code, reason);
+        if (stop.reason === 'deleted') { this.onBotDeleted(creds, bot); return; }
         this.state = { phase: 'stopped', appId: creds.appId, bot, reason: stop.reason, message: stop.message };
         if (stop.reason === 'replaced') {
           try {
@@ -329,6 +352,7 @@ export class PluginController {
         if (this.state.phase === 'stopped') return;
         const bot = currentBot(this.state);
         const stop = classifyStartFailure(message);
+        if (stop.reason === 'deleted') { this.onBotDeleted(creds, bot); return; }
         if (keepTrying && stop.reason === 'failed') {
           // 自动重启时服务器还没好：保持「正在重连」，过一会儿再试
           this.opts.logger.warn(`im-buzbuzz: 重新连接失败，稍后再试: ${message}`);

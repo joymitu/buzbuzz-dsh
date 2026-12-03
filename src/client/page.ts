@@ -260,6 +260,7 @@ function BindingCard({ state, run, onManual }: {
       ? h('img', { className: 'bbz-qr', src: qr.svg, alt: '连接 BuzBuzz 的二维码', width: 180, height: 180 })
       : h('div', { className: 'bbz-qr-empty' }, qr ? '二维码暂时显示不了' : h('div', { className: 'bbz-spinner' })),
     // 文案照官方 QQ 插件的绑定页（用户 2026-12-01）
+    state.notice ? h('p', { className: 'bbz-error', style: { marginTop: 0, marginBottom: 12 } }, state.notice) : null,
     h('p', { className: 'bbz-title' }, '扫码绑定 BuzBuzz 机器人'),
     h('p', { className: 'bbz-hint' }, '使用手机扫描二维码（已登录 BuzBuzz），选好或新建一个机器人完成绑定'),
     qr ? h('a', { className: 'bbz-link', href: qr.url, target: '_blank', rel: 'noreferrer' }, '二维码显示异常？在浏览器中打开') : null,

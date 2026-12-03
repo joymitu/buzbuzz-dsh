@@ -152,6 +152,8 @@ describe('断开原因', () => {
     const banned = classifyStartFailure('Token fetch failed: HTTP 403 — {"code":100017,"message":"机器人已被封禁：刷屏"}');
     expect(banned).toEqual({ reason: 'banned', message: '机器人已被封禁：刷屏' });
     expect(classifyStartFailure('fetch failed').reason).toBe('failed');
+    // 机器人已在 BuzBuzz 删除：服务器回 100018（用户 2026-12-03）
+    expect(classifyStartFailure('Token fetch failed: HTTP 401 — {"code":100018,"message":"机器人已删除"}').reason).toBe('deleted');
   });
 });
 
@@ -271,6 +273,33 @@ describe('PluginController', () => {
     expect(store.readCredentials()).toBeNull();
     expect(ctl.getState().phase).toBe('binding');
     await ctl.dispose();
+  });
+
+  it('机器人在 BuzBuzz 被删：清掉凭据和本机人设，回到扫码页并提示（用户 2026-12-03）', async () => {
+    const { controller, hooks, stops, store } = setup({ creds: true });
+    store.writeSettings({ ...store.readSettings(), dmPersona: '玉石的人设' });
+    controller.start();
+    await tick();
+    hooks().onReady({ name: '玉石', avatarUrl: null });
+    hooks().onDisconnected(4915, 'BUZBUZZ_DELETED', false);
+    expect(store.readCredentials()).toBeNull();
+    expect(store.readSettings().dmPersona).toBe('');
+    expect(controller.getState()).toMatchObject({ phase: 'binding', notice: '机器人「玉石」已被删除，请扫码重新绑定' });
+    // 换出二维码后提示还在
+    await vi.waitFor(() => expect(controller.getState()).toMatchObject({ phase: 'binding', qr: { url: 'https://x/c?task=t' }, notice: '机器人「玉石」已被删除，请扫码重新绑定' }));
+    await tick();
+    expect(stops).toHaveBeenCalled();
+    await controller.dispose();
+  });
+
+  it('DSH 没开时机器人被删：下次启动发现（100018），同样回扫码页并提示', async () => {
+    const { controller, hooks, store } = setup({ creds: true, restartAfterMs: 20 });
+    controller.start();
+    await tick();
+    hooks().onStartFailed?.('Token fetch failed: HTTP 401 — {"code":100018,"message":"机器人已删除"}');
+    expect(store.readCredentials()).toBeNull();
+    expect(controller.getState()).toMatchObject({ phase: 'binding', notice: '机器人「旧名字」已被删除，请扫码重新绑定' });
+    await controller.dispose();
   });
 
   it('断线重连中 / 被顶掉', async () => {
