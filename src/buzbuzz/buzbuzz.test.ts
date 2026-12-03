@@ -143,6 +143,7 @@ describe('断开原因', () => {
     expect(classifyStop(4915, 'BUZBUZZ_REPLACED').reason).toBe('replaced');
     expect(classifyStop(4915, 'BUZBUZZ_BANNED').reason).toBe('banned');
     expect(classifyStop(4915, 'BUZBUZZ_DELETED').reason).toBe('deleted');
+    expect(classifyStop(4915, 'BUZBUZZ_SECRET_RESET')).toEqual({ reason: 'auth', message: '已在 BuzBuzz 断开连接，要重新扫码绑定' });
     expect(classifyStop(4004, '').reason).toBe('auth');
     expect(classifyStop(4915, '').reason).toBe('failed');
   });

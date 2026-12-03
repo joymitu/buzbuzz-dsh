@@ -58,6 +58,8 @@ const REASON_MAP: Record<string, { reason: StopReason; message: string }> = {
   BUZBUZZ_REPLACED: { reason: 'replaced', message: '这个机器人已在其他设备连接' },
   BUZBUZZ_BANNED: { reason: 'banned', message: '机器人已被封禁，详情见 BuzBuzz 里的机器人资料卡' },
   BUZBUZZ_DELETED: { reason: 'deleted', message: '这个机器人已在 BuzBuzz 删除' },
+  // 创建者在 BuzBuzz 网页点了「断开连接」（就是重置密钥），本机的密钥已经作废
+  BUZBUZZ_SECRET_RESET: { reason: 'auth', message: '已在 BuzBuzz 断开连接，要重新扫码绑定' },
 };
 
 export function classifyStop(code: number, reason: string): { reason: StopReason; message: string } {
