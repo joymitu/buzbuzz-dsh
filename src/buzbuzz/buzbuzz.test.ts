@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BindClient, runBinding, type FetchLike } from './bind-client.ts';
-import { PluginController, classifyStartFailure, classifyStop, type GatewayHooks } from './controller.ts';
+import { PluginController, classifyStartFailure, classifyStop, withNewBotMark, type GatewayHooks } from './controller.ts';
 import { createImplicitMention } from './proactive.ts';
 import { parseBotProfile } from './profile.ts';
 import { parseAction } from './routes.ts';
@@ -273,6 +273,36 @@ describe('PluginController', () => {
     expect(store.readCredentials()).toBeNull();
     expect(ctl.getState().phase).toBe('binding');
     await ctl.dispose();
+  });
+
+  it('连着时点「新建机器人」：先断开并告诉 BuzBuzz 下线，再出带 new=1 的码（用户 2026-12-04）', async () => {
+    const { controller, hooks, stops, offline, store } = setup({ creds: true });
+    controller.start();
+    await tick();
+    hooks().onReady({ name: '玉石', avatarUrl: null });
+    await controller.handle({ action: 'new' });
+    expect(stops).toHaveBeenCalled();
+    expect(offline).toHaveBeenCalledWith('111', 's');
+    expect(store.readCredentials()).toBeNull();
+    await vi.waitFor(() => expect(controller.getState()).toMatchObject({ phase: 'binding', newBot: true, qr: { url: 'https://x/c?task=t&new=1' } }));
+    await controller.dispose();
+  });
+
+  it('扫码页点「新建机器人」：同一张码换成 new=1 的链接；刷新后还是新建的码', async () => {
+    const { controller } = setup();
+    controller.start();
+    await vi.waitFor(() => expect(controller.getState()).toMatchObject({ phase: 'binding', qr: { url: 'https://x/c?task=t' } }));
+    expect((controller.getState() as { newBot?: boolean }).newBot).toBeUndefined();
+    await controller.handle({ action: 'new' });
+    await vi.waitFor(() => expect(controller.getState()).toMatchObject({ phase: 'binding', newBot: true, qr: { url: 'https://x/c?task=t&new=1' } }));
+    await controller.handle({ action: 'refresh' });
+    await vi.waitFor(() => expect(controller.getState()).toMatchObject({ phase: 'binding', newBot: true, qr: { url: 'https://x/c?task=t&new=1' } }));
+    await controller.dispose();
+  });
+
+  it('withNewBotMark：加上 new=1，已有参数保留', () => {
+    expect(withNewBotMark('https://staging.buzbuzz.cn/bot-connect?task=abc')).toBe('https://staging.buzbuzz.cn/bot-connect?task=abc&new=1');
+    expect(parseAction({ action: 'new' })).toEqual({ action: 'new' });
   });
 
   it('机器人在 BuzBuzz 被删：清掉凭据和本机人设，回到扫码页并提示（用户 2026-12-03）', async () => {

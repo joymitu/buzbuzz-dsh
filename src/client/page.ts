@@ -247,6 +247,8 @@ function BindingCard({ state, run }: {
   return h('div', { className: 'bbz-card bbz-center' },
     // 机器人被删后回到这里：最上面先说清楚（用户 2026-12-03）
     state.notice ? h('p', { className: 'bbz-error', style: { marginTop: 0, marginBottom: 12 } }, state.notice) : null,
+    // 「新建机器人」的码：码上方说清楚（用户 2026-12-04）
+    state.newBot ? h('p', { className: 'bbz-hint', style: { marginTop: 0, marginBottom: 8 } }, '扫码后直接新建机器人') : null,
     qr?.svg
       ? h('img', { className: 'bbz-qr', src: qr.svg, alt: '连接 BuzBuzz 的二维码', width: 180, height: 180 })
       : h('div', { className: 'bbz-qr-empty' }, qr ? '二维码暂时显示不了' : h('div', { className: 'bbz-spinner' })),
@@ -257,6 +259,7 @@ function BindingCard({ state, run }: {
     state.error ? h('p', { className: 'bbz-error' }, `${state.error}，正在重试…`) : null,
     h('div', { className: 'bbz-row', style: { marginTop: 8 } },
       h('button', { className: 'bbz-btn', onClick: () => void run({ action: 'refresh' }) }, '刷新二维码'),
+      state.newBot ? null : h('button', { className: 'bbz-btn', onClick: () => void run({ action: 'new' }) }, '新建机器人'),
     ),
     h('p', { className: 'bbz-small' }, '二维码过期会自动换新'),
   );
@@ -286,7 +289,7 @@ function ConnectingCard({ state, run }: {
 function ConnectedCard({ bot, appId, issue, run, onRefresh }: {
   bot: BotProfile | null; appId: string; issue: ReplyIssue | null; run: (a: PluginAction) => Promise<ActionResponse>; onRefresh: () => void;
 }): ReactNode {
-  const [confirm, setConfirm] = useState<null | 'change' | 'disconnect'>(null);
+  const [confirm, setConfirm] = useState<null | 'new' | 'disconnect'>(null);
   const name = bot?.name ?? '机器人';
   return h('div', { className: 'bbz-card' },
     h(BotHeader, { bot, appId, online: true }),
@@ -296,24 +299,24 @@ function ConnectedCard({ bot, appId, issue, run, onRefresh }: {
         ? `去 BuzBuzz 的私聊里和「${name}」说话；想让它进群，在私聊页右上角点「添加到群聊」。`
         : `去 BuzBuzz 的私聊里和「${name}」说话。`),
     h('div', { className: 'bbz-row', style: { justifyContent: 'flex-start', marginTop: 12 } },
-      // 按钮照官方 QQ 插件：刷新状态 / 更换 / 解绑
+      // 用户 2026-12-04：「更换」和「解绑」做的是同一件事，合成「断开连接」；加「新建机器人」
       h('button', { className: 'bbz-btn', onClick: onRefresh }, '刷新状态'),
-      h('button', { className: 'bbz-btn', onClick: () => setConfirm('change') }, '更换机器人'),
-      h('button', { className: 'bbz-btn bbz-danger', onClick: () => setConfirm('disconnect') }, '解绑'),
+      h('button', { className: 'bbz-btn', onClick: () => setConfirm('new') }, '新建机器人'),
+      h('button', { className: 'bbz-btn bbz-danger', onClick: () => setConfirm('disconnect') }, '断开连接'),
     ),
     // 用户 2026-12-02：点了解绑没看到提示（原来是卡片底下一小块，不显眼）。改成居中弹窗，照官方 QQ 插件的「确定解绑吗？」
     confirm === null ? null : h('div', { className: 'bbz-mask', onClick: () => setConfirm(null) },
       h('div', { className: 'bbz-dialog', role: 'alertdialog', 'aria-modal': true, onClick: (e: { stopPropagation: () => void }) => e.stopPropagation() },
-        h('p', { className: 'bbz-dialog-title' }, confirm === 'change' ? '换成另一个机器人？' : '确定解绑吗？'),
-        h('p', { className: 'bbz-hint' }, confirm === 'change'
-          ? `「${name}」会立即下线，插件回到扫码绑定，可以选别的机器人。之后还可以再连回来。`
-          : `解绑后「${name}」立即下线，插件回到扫码绑定。它还在 BuzBuzz 上，之后可以再绑回来。`),
+        h('p', { className: 'bbz-dialog-title' }, confirm === 'new' ? '新建一个机器人？' : '断开连接？'),
+        h('p', { className: 'bbz-hint' }, confirm === 'new'
+          ? `「${name}」会立即下线：你在 BuzBuzz 发给它的消息会先存着，等你把它连回来再收到。「${name}」不会被删除，之后随时可以连回来。接下来扫码，填好名字就能建好。`
+          : `「${name}」会立即下线：你在 BuzBuzz 发给它的消息会先存着，等你把它连回来再收到。断开后插件回到扫码页，可以连你别的机器人，也可以新建一个。`),
         h('div', { className: 'bbz-actions', style: { marginTop: 16 } },
           h('button', { className: 'bbz-btn', onClick: () => setConfirm(null) }, '取消'),
           h('button', {
             className: `bbz-btn ${confirm === 'disconnect' ? 'bbz-danger-fill' : 'bbz-primary'}`,
             onClick: () => { setConfirm(null); void run({ action: confirm }); },
-          }, confirm === 'change' ? '更换' : '解绑'),
+          }, confirm === 'new' ? '去新建' : '断开'),
         ),
       ),
     ),

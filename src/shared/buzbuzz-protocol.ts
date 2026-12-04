@@ -54,7 +54,8 @@ export interface ReplyIssue { code: string; text: string; at: number }
 
 export type PluginState =
   /** 未绑定：直接显示二维码；qr 为 null 表示正在取码 */
-  | { phase: 'binding'; qr: { url: string; svg?: string; expiresAt: number } | null; error?: string; notice?: string }
+  /** newBot：「新建机器人」进来的码，网页那边默认选「创建新机器人」（用户 2026-12-04） */
+  | { phase: 'binding'; qr: { url: string; svg?: string; expiresAt: number } | null; error?: string; notice?: string; newBot?: boolean }
   /** 拿到凭据、正在连（含断线重连中） */
   | { phase: 'connecting'; appId: string; bot: BotProfile | null; since: number; reconnecting: boolean }
   | { phase: 'connected'; appId: string; bot: BotProfile | null; replyIssue?: ReplyIssue | null }
@@ -85,6 +86,8 @@ export type PluginAction =
   | { action: 'manual'; appId: string; appSecret: string }
   | { action: 'disconnect' }
   | { action: 'change' }
+  /** 新建机器人：连着就先断开（同 disconnect），再出「新建」的码；在扫码页就直接换成「新建」的码 */
+  | { action: 'new' }
   | { action: 'retry' };
 
 export interface ActionResponse {

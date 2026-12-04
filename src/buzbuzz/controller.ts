@@ -86,6 +86,10 @@ export class PluginController {
   private generation = 0;
   /** 扫码页顶上的说明（机器人被删后回到扫码页时用）：换新二维码时保留，重新开始扫码时清掉 */
   private bindNotice: string | undefined;
+  /** 当前的码是不是「新建机器人」的（网页那边默认选「创建新机器人」） */
+  private bindNewBot = false;
+  /** 当前这张码对应的绑定任务（在扫码页点「新建机器人」时直接换链接，不用重新取码） */
+  private lastTask: BindTask | null = null;
   private disposed = false;
   private restartTimer: ReturnType<typeof setTimeout> | null = null;
   /** 最近一次回话出错（重连期间状态不是 connected，先存这里） */
@@ -119,15 +123,28 @@ export class PluginController {
     switch (action.action) {
       case 'refresh':
         if (this.state.phase !== 'binding') return { ok: false, error: '当前不在扫码连接' };
-        this.startBinding();
+        // 「新建」的码刷新后还是「新建」的
+        this.startBinding(undefined, this.bindNewBot);
         return { ok: true };
       case 'manual':
         return this.manual(action.appId, action.appSecret);
+      case 'new':
+        // 已经在扫码页：同一张码换成「新建」的链接就行
+        if (this.state.phase === 'binding') {
+          this.bindNewBot = true;
+          const gen = this.generation;
+          this.state = { ...this.state, newBot: true };
+          if (this.lastTask) void this.showQr(gen, this.lastTask);
+          return { ok: true };
+        }
+        // 连着别的机器人：和断开连接一样先断开，再出「新建」的码
+      // falls through
       case 'disconnect':
       case 'change':
         // 断开连接、更换机器人都是：停掉连接、删掉本机凭据、回到扫码
         // （BuzBuzz 上的机器人还在，显示离线，以后可以再连）
         {
+          const newBot = action.action === 'new';
           const old = this.opts.store.readCredentials();
           await this.stopCurrentGateway();
           // 不等它：回扫码页不能卡住；告诉不到也只是网页上晚 60 秒显示离线
@@ -135,7 +152,7 @@ export class PluginController {
           if (old && !old.replaced) void this.opts.notifyOffline?.(old.appId, old.appSecret).catch(() => undefined);
           this.opts.store.clearCredentials();
           this.forgetLocalPersona();
-          this.startBinding();
+          this.startBinding(undefined, newBot);
           return { ok: true };
         }
       case 'retry': {
@@ -175,20 +192,22 @@ export class PluginController {
 
   // ── 绑定 ──
 
-  private startBinding(notice?: string): void {
+  private startBinding(notice?: string, newBot = false): void {
     this.bindNotice = notice;
+    this.bindNewBot = newBot;
+    this.lastTask = null;
     this.bindAbort?.abort();
     const ctl = new AbortController();
     this.bindAbort = ctl;
     const gen = ++this.generation;
-    this.state = { phase: 'binding', qr: null, ...(notice ? { notice } : {}) };
+    this.state = { phase: 'binding', qr: null, ...this.bindingExtras() };
 
     void runBinding(this.opts.bindClient, ctl.signal, {
       onTask: (task) => { void this.showQr(gen, task); },
       onError: (message) => {
         if (gen !== this.generation) return;
         const qr = this.state.phase === 'binding' ? this.state.qr : null;
-        this.state = { phase: 'binding', qr, error: message, ...(this.bindNotice ? { notice: this.bindNotice } : {}) };
+        this.state = { phase: 'binding', qr, error: message, ...this.bindingExtras() };
       },
     }).then((result) => {
       if (result === null || gen !== this.generation || this.disposed) return;
@@ -239,16 +258,22 @@ export class PluginController {
     }
   }
 
+  private bindingExtras(): { notice?: string; newBot?: boolean } {
+    return { ...(this.bindNotice ? { notice: this.bindNotice } : {}), ...(this.bindNewBot ? { newBot: true } : {}) };
+  }
+
   private async showQr(gen: number, task: BindTask): Promise<void> {
-    this.opts.onQrForTerminal?.(task.connectUrl);
+    this.lastTask = task;
+    const url = this.bindNewBot ? withNewBotMark(task.connectUrl) : task.connectUrl;
+    this.opts.onQrForTerminal?.(url);
     let svg: string | undefined;
     try {
-      svg = await this.opts.renderQr?.(task.connectUrl);
+      svg = await this.opts.renderQr?.(url);
     } catch (err) {
       this.opts.logger.warn(`im-buzbuzz: 二维码渲染失败（页面改显示链接）: ${errText(err)}`);
     }
     if (gen !== this.generation || this.state.phase !== 'binding') return;
-    this.state = { phase: 'binding', qr: { url: task.connectUrl, svg, expiresAt: task.expiresAt }, ...(this.bindNotice ? { notice: this.bindNotice } : {}) };
+    this.state = { phase: 'binding', qr: { url, svg, expiresAt: task.expiresAt }, ...this.bindingExtras() };
   }
 
   private async manual(appIdRaw: string, appSecretRaw: string): Promise<ActionResponse> {
@@ -427,4 +452,15 @@ function currentBot(state: PluginState): BotProfile | null {
 
 function errText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
+}
+
+/** 「新建机器人」的码：连接页带 new=1 就默认选「创建新机器人」（只是默认选中，网页上照样能改选已有的） */
+export function withNewBotMark(connectUrl: string): string {
+  try {
+    const u = new URL(connectUrl);
+    u.searchParams.set('new', '1');
+    return u.toString();
+  } catch {
+    return connectUrl + (connectUrl.includes('?') ? '&' : '?') + 'new=1';
+  }
 }

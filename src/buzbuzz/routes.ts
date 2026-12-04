@@ -164,6 +164,7 @@ export function parseAction(body: unknown): PluginAction | null {
     case 'refresh':
     case 'disconnect':
     case 'change':
+    case 'new':
     case 'retry':
       return { action: b.action };
     case 'manual':
