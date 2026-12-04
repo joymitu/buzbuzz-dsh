@@ -59,7 +59,7 @@ const REASON_MAP: Record<string, { reason: StopReason; message: string }> = {
   BUZBUZZ_BANNED: { reason: 'banned', message: '机器人已被封禁，详情见 BuzBuzz 里的机器人资料卡' },
   BUZBUZZ_DELETED: { reason: 'deleted', message: '这个机器人已在 BuzBuzz 删除' },
   // 创建者在 BuzBuzz 网页点了「断开连接」（就是重置密钥），本机的密钥已经作废
-  BUZBUZZ_SECRET_RESET: { reason: 'auth', message: '已在 BuzBuzz 断开连接，要重新扫码绑定' },
+  BUZBUZZ_SECRET_RESET: { reason: 'auth', message: '已在 BuzBuzz 断开连接，要重新扫码连接' },
 };
 
 export function classifyStop(code: number, reason: string): { reason: StopReason; message: string } {
@@ -234,7 +234,7 @@ export class PluginController {
    */
   /**
    * 机器人在 BuzBuzz 删掉了（用户 2026-12-03）：它的人设、聊天记录都没了，本机凭据和人设留着也没用，
-   * 直接清掉、回扫码页，页面顶上说「机器人「xx」已被删除，请扫码重新绑定」。
+   * 直接清掉、回扫码页，页面顶上说「「xx」已被删除。扫码连接你的其他机器人，或新建一个。」（用户 2026-12-04：删了的绑不回来，不说「重新绑定」）。
    */
   private onBotDeleted(creds: StoredCredentials, bot: BotProfile | null): void {
     const name = bot?.name ?? creds.bot?.name;
@@ -246,7 +246,7 @@ export class PluginController {
       this.opts.logger.warn(`im-buzbuzz: 清本机凭据失败: ${errText(err)}`);
     }
     this.forgetLocalPersona();
-    this.startBinding(name ? `机器人「${name}」已被删除，请扫码重新绑定` : '机器人已被删除，请扫码重新绑定');
+    this.startBinding(`${name ? `「${name}」` : '机器人'}已被删除。扫码连接你的其他机器人，或新建一个。`);
   }
 
   private forgetLocalPersona(): void {

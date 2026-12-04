@@ -121,7 +121,7 @@ export function apply(ctx: Context, config: ImQQBotConfig): void {
     onQrForTerminal: isDesktopHost()
       ? undefined
       : (url) => {
-        console.log('[BuzBuzz] 在浏览器里打开下面的链接（或用已登录 BuzBuzz 的手机扫 DSH 里的二维码），选好机器人就会自动连接：');
+        console.log('[BuzBuzz] 在浏览器里打开下面的链接（或用手机扫 DSH 里的二维码），选好机器人就会自动连接：');
         console.log(`  ${clickableLink(url)}\n`);
       },
   });

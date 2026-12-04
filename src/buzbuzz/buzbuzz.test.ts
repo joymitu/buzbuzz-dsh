@@ -143,7 +143,7 @@ describe('断开原因', () => {
     expect(classifyStop(4915, 'BUZBUZZ_REPLACED').reason).toBe('replaced');
     expect(classifyStop(4915, 'BUZBUZZ_BANNED').reason).toBe('banned');
     expect(classifyStop(4915, 'BUZBUZZ_DELETED').reason).toBe('deleted');
-    expect(classifyStop(4915, 'BUZBUZZ_SECRET_RESET')).toEqual({ reason: 'auth', message: '已在 BuzBuzz 断开连接，要重新扫码绑定' });
+    expect(classifyStop(4915, 'BUZBUZZ_SECRET_RESET')).toEqual({ reason: 'auth', message: '已在 BuzBuzz 断开连接，要重新扫码连接' });
     expect(classifyStop(4004, '').reason).toBe('auth');
     expect(classifyStop(4915, '').reason).toBe('failed');
   });
@@ -314,9 +314,9 @@ describe('PluginController', () => {
     hooks().onDisconnected(4915, 'BUZBUZZ_DELETED', false);
     expect(store.readCredentials()).toBeNull();
     expect(store.readSettings().dmPersona).toBe('');
-    expect(controller.getState()).toMatchObject({ phase: 'binding', notice: '机器人「玉石」已被删除，请扫码重新绑定' });
+    expect(controller.getState()).toMatchObject({ phase: 'binding', notice: '「玉石」已被删除。扫码连接你的其他机器人，或新建一个。' });
     // 换出二维码后提示还在
-    await vi.waitFor(() => expect(controller.getState()).toMatchObject({ phase: 'binding', qr: { url: 'https://x/c?task=t' }, notice: '机器人「玉石」已被删除，请扫码重新绑定' }));
+    await vi.waitFor(() => expect(controller.getState()).toMatchObject({ phase: 'binding', qr: { url: 'https://x/c?task=t' }, notice: '「玉石」已被删除。扫码连接你的其他机器人，或新建一个。' }));
     await tick();
     expect(stops).toHaveBeenCalled();
     await controller.dispose();
@@ -328,7 +328,7 @@ describe('PluginController', () => {
     await tick();
     hooks().onStartFailed?.('Token fetch failed: HTTP 401 — {"code":100018,"message":"机器人已删除"}');
     expect(store.readCredentials()).toBeNull();
-    expect(controller.getState()).toMatchObject({ phase: 'binding', notice: '机器人「旧名字」已被删除，请扫码重新绑定' });
+    expect(controller.getState()).toMatchObject({ phase: 'binding', notice: '「旧名字」已被删除。扫码连接你的其他机器人，或新建一个。' });
     await controller.dispose();
   });
 

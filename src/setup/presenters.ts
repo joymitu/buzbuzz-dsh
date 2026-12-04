@@ -71,7 +71,7 @@ export function createBrowserPresenter(logger: Logger): QrPresenter {
     id: 'browser',
     printQrToConsole: false,
     onQrDisplayed(url: string): void {
-      console.log(`扫码绑定链接: ${url}`);
+      console.log(`扫码连接链接: ${url}`);
       if (opened) return;
       opened = true;
       openInBrowser(url, logger);

@@ -232,7 +232,7 @@ function StatusCard({ state, run }: {
         h('p', { className: 'bbz-error', style: { marginTop: 12 } }, state.message),
         h('div', { className: 'bbz-row', style: { justifyContent: 'flex-start', marginTop: 12 } },
           state.reason === 'failed' ? h('button', { className: 'bbz-btn bbz-primary', onClick: () => void run({ action: 'retry' }) }, '重试') : null,
-          h('button', { className: `bbz-btn${state.reason === 'failed' ? '' : ' bbz-primary'}`, onClick: () => void run({ action: 'change' }) }, '重新扫码绑定'),
+          h('button', { className: `bbz-btn${state.reason === 'failed' ? '' : ' bbz-primary'}`, onClick: () => void run({ action: 'change' }) }, '重新扫码连接'),
         ),
       );
   }
@@ -252,8 +252,8 @@ function BindingCard({ state, run }: {
       ? h('img', { className: 'bbz-qr', src: qr.svg, alt: '连接 BuzBuzz 的二维码', width: 180, height: 180 })
       : h('div', { className: 'bbz-qr-empty' }, qr ? '二维码暂时显示不了' : h('div', { className: 'bbz-spinner' })),
     // 文案照官方 QQ 插件的绑定页（用户 2026-12-01）
-    h('p', { className: 'bbz-title' }, '扫码绑定 BuzBuzz 机器人'),
-    h('p', { className: 'bbz-hint' }, '使用手机扫描二维码（已登录 BuzBuzz），选好或新建一个机器人完成绑定'),
+    h('p', { className: 'bbz-title' }, '扫码连接 BuzBuzz 机器人'),
+    h('p', { className: 'bbz-hint' }, '用手机扫码，选一个机器人或新建一个，就能连上'),
     qr ? h('a', { className: 'bbz-link', href: qr.url, target: '_blank', rel: 'noreferrer' }, '二维码显示异常？在浏览器中打开') : null,
     state.error ? h('p', { className: 'bbz-error' }, `${state.error}，正在重试…`) : null,
     h('div', { className: 'bbz-row', style: { marginTop: 8 } },
