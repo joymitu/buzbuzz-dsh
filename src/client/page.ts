@@ -84,7 +84,7 @@ export function BuzBuzzPanel(): ReactNode {
   return h('div', { className: 'bbz-wrap' },
     h(UpdateBanner),
     // 「手动填写」用户 2026-12-03 去掉了：编号密钥用户拿不到，只会扫码
-    h(StatusCard, { state, run, onRefresh: refresh }),
+    h(StatusCard, { state, run }),
     // 人设、基础设置只在绑定过机器人后显示（用户 2026-12-02：还没绑定就不要人设框和基础设置；推翻 12-01「一直显示」）。
     // 扫码中不显示；连接中 / 已停下（本机有凭据）照旧显示
     state.phase === 'binding' ? null : h(SettingsCard),
@@ -215,10 +215,9 @@ function ImportCard({ botName }: { botName: string }): ReactNode {
 
 // ── 连接状态 ──
 
-function StatusCard({ state, run, onRefresh }: {
+function StatusCard({ state, run }: {
   state: PluginState;
   run: (a: PluginAction) => Promise<ActionResponse>;
-  onRefresh: () => void;
 }): ReactNode {
   switch (state.phase) {
     case 'binding':
@@ -226,7 +225,7 @@ function StatusCard({ state, run, onRefresh }: {
     case 'connecting':
       return h(ConnectingCard, { state, run });
     case 'connected':
-      return h(ConnectedCard, { bot: state.bot, appId: state.appId, issue: state.replyIssue ?? null, run, onRefresh });
+      return h(ConnectedCard, { bot: state.bot, appId: state.appId, issue: state.replyIssue ?? null, run });
     case 'stopped':
       return h('div', { className: 'bbz-card' },
         h(BotHeader, { bot: state.bot, appId: state.appId, online: false }),
@@ -286,8 +285,8 @@ function ConnectingCard({ state, run }: {
   );
 }
 
-function ConnectedCard({ bot, appId, issue, run, onRefresh }: {
-  bot: BotProfile | null; appId: string; issue: ReplyIssue | null; run: (a: PluginAction) => Promise<ActionResponse>; onRefresh: () => void;
+function ConnectedCard({ bot, appId, issue, run }: {
+  bot: BotProfile | null; appId: string; issue: ReplyIssue | null; run: (a: PluginAction) => Promise<ActionResponse>;
 }): ReactNode {
   const [confirm, setConfirm] = useState<null | 'new' | 'disconnect'>(null);
   const name = bot?.name ?? '机器人';
@@ -299,8 +298,8 @@ function ConnectedCard({ bot, appId, issue, run, onRefresh }: {
         ? `去 BuzBuzz 的私聊里和「${name}」说话；想让它进群，在私聊页右上角点「添加到群聊」。`
         : `去 BuzBuzz 的私聊里和「${name}」说话。`),
     h('div', { className: 'bbz-row', style: { justifyContent: 'flex-start', marginTop: 12 } },
-      // 用户 2026-12-04：「更换」和「解绑」做的是同一件事，合成「断开连接」；加「新建机器人」
-      h('button', { className: 'bbz-btn', onClick: onRefresh }, '刷新状态'),
+      // 用户 2026-12-04：「更换」和「解绑」做的是同一件事，合成「断开连接」；加「新建机器人」。
+      // 「刷新状态」同日删掉：页面每 1.5 秒自己刷新，点了没变化，用户看不懂
       h('button', { className: 'bbz-btn', onClick: () => setConfirm('new') }, '新建机器人'),
       h('button', { className: 'bbz-btn bbz-danger', onClick: () => setConfirm('disconnect') }, '断开连接'),
     ),
