@@ -1,7 +1,7 @@
 /**
  * Preset 命令：/preset — 查看或切换 agent preset
  *
- * 无参数列出可用 preset（可点击切换），有参数切换，reset/default 重置为默认。
+ * 无参数列出可用 preset，有参数切换，reset/default 重置为默认。
  */
 import type { CommandDeps, CategorizedCommand } from './types.ts';
 import { commandAllowlistAuth } from './auth.ts';
@@ -31,10 +31,10 @@ export function presetCommand({ manager, config, logger }: CommandDeps): Categor
 
         const lines: string[] = ['### 🧩 Agent Preset', ''];
         lines.push(`**当前:** ${currentId ?? '默认'}`);
-        lines.push('', '**可用 preset（点击切换）:**');
+        lines.push('', '**可用 preset：**');
         for (const p of presets) {
-          const display = p.name ? `${p.name} (${p.id})` : p.id;
-          lines.push(`<buzbuzz-cmd-input text="/preset ${p.id}" show="/preset ${display}"/>`);
+          // 纯文字（网页不认可点按钮标签，用户 2026-12-04）
+          lines.push(p.name ? `/preset ${p.id}（${p.name}）` : `/preset ${p.id}`);
         }
         lines.push('', '手动指定: `/preset <id>`，重置默认: `/preset reset`');
 

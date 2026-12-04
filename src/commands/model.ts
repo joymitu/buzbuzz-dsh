@@ -36,11 +36,12 @@ export function modelCommand({ manager, config, logger }: CommandDeps): Categori
         ];
 
         if (models.length > 0) {
-          lines.push('', '**可用模型（点击切换）:**');
+          lines.push('', '**可用模型：**');
           for (const m of models) {
             const modelPath = `${m.provider}/${m.id}`;
             const displayName = m.name ? `${m.name}` : modelPath;
-            lines.push(`<buzbuzz-cmd-input text="/model ${modelPath}" show="/model ${displayName}"/>`);
+            // 纯文字（网页不认可点按钮标签，用户 2026-12-04）；有名字就在后面括号里写上
+            lines.push(displayName === modelPath ? `/model ${modelPath}` : `/model ${modelPath}（${displayName}）`);
           }
         }
 
