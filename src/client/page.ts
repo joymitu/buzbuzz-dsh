@@ -258,7 +258,8 @@ function BindingCard({ state, run }: {
     state.error ? h('p', { className: 'bbz-error' }, `${state.error}，正在重试…`) : null,
     h('div', { className: 'bbz-row', style: { marginTop: 8 } },
       h('button', { className: 'bbz-btn', onClick: () => void run({ action: 'refresh' }) }, '刷新二维码'),
-      state.newBot ? null : h('button', { className: 'bbz-btn', onClick: () => void run({ action: 'new' }) }, '新建机器人'),
+      // 扫码页不放「新建机器人」（用户 2026-12-04：第一次来的人会以为要先点它才能扫；网页连接页自己就能选「创建新机器人」）。
+      // 「已连接」页的「新建机器人」保留（要先断开再出码）
     ),
     h('p', { className: 'bbz-small' }, '二维码过期会自动换新'),
   );
