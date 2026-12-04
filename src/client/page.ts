@@ -307,10 +307,10 @@ function ConnectedCard({ bot, appId, issue, run }: {
     confirm === null ? null : h('div', { className: 'bbz-mask', onClick: () => setConfirm(null) },
       h('div', { className: 'bbz-dialog', role: 'alertdialog', 'aria-modal': true, onClick: (e: { stopPropagation: () => void }) => e.stopPropagation() },
         h('p', { className: 'bbz-dialog-title' }, confirm === 'new' ? '新建一个机器人？' : '断开连接？'),
-        h('p', { className: 'bbz-hint' }, confirm === 'new'
+        h('p', { className: 'bbz-dialog-body' }, confirm === 'new'
           ? `「${name}」会立即下线：你在 BuzBuzz 发给它的消息会先存着，等你把它连回来再收到。「${name}」不会被删除，之后随时可以连回来。接下来扫码，填好名字就能建好。`
           : `「${name}」会立即下线：你在 BuzBuzz 发给它的消息会先存着，等你把它连回来再收到。断开后插件回到扫码页，可以连你别的机器人，也可以新建一个。`),
-        h('div', { className: 'bbz-actions', style: { marginTop: 16 } },
+        h('div', { className: 'bbz-dialog-actions' },
           h('button', { className: 'bbz-btn', onClick: () => setConfirm(null) }, '取消'),
           h('button', {
             className: `bbz-btn ${confirm === 'disconnect' ? 'bbz-danger-fill' : 'bbz-primary'}`,

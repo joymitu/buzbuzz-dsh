@@ -56,10 +56,14 @@ const CSS = `
 .bbz-actions { display: flex; align-items: center; gap: 12px; justify-content: flex-end; }
 .bbz-mask { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.35);
   display: flex; align-items: center; justify-content: center; padding: 16px; }
-.bbz-dialog { width: 360px; max-width: 100%; box-sizing: border-box; padding: 20px; border-radius: var(--dsw-radius-md, 12px);
+.bbz-dialog { width: 360px; max-width: 100%; box-sizing: border-box; padding: 24px 24px 20px; border-radius: var(--dsw-radius-md, 12px);
   background: var(--dsw-alias-bg-layer-1, #fff); color: var(--dsw-alias-label-primary, #1a1a1a);
   box-shadow: 0 8px 32px rgba(0,0,0,.18); }
-.bbz-dialog-title { font-size: 15px; font-weight: 600; margin: 0 0 8px; }
+/* 用户 2026-12-04：弹窗丑、标题没居中 → 标题居中、正文放大加行距、两个按钮等宽铺满 */
+.bbz-dialog-title { font-size: 16px; font-weight: 600; margin: 0 0 12px; text-align: center; }
+.bbz-dialog-body { font-size: 14px; line-height: 1.7; margin: 0; color: var(--dsw-alias-label-secondary, #666); }
+.bbz-dialog-actions { display: flex; gap: 12px; margin-top: 20px; }
+.bbz-dialog-actions .bbz-btn { flex: 1; height: 36px; font-size: 14px; }
 .bbz-danger-fill { background: var(--dsw-alias-danger, #e5484d); border-color: var(--dsw-alias-danger, #e5484d); color: #fff; }
 .bbz-danger-fill:hover { background: var(--dsw-alias-danger, #e5484d); opacity: .9; }
 .bbz-spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--dsw-alias-border-l2, #e5e5e5);
