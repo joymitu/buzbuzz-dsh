@@ -55,7 +55,7 @@ export const DESCRIBE_IMAGE_TOOL_NAME = 'buzbuzz_describe_image';
 
 const DESCRIPTION =
   'Inspect one image and return the text the user needs. The image is a local absolute path '
-  + '(downloaded by the QQ bot) or an http(s) URL. Use this when the user references an image, '
+  + '(downloaded by the BuzBuzz plugin) or an http(s) URL. Use this when the user references an image, '
   + 'or when a task needs OCR, chart/diagram reading, screenshot or UI analysis, translation of '
   + 'image text, or photo understanding. Always pass an explicit `prompt` with a precise '
   + 'instruction (e.g. "transcribe all text", "extract the table as CSV", "translate the text '

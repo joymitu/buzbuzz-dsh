@@ -1,5 +1,5 @@
 /**
- * 内置 buzbuzz_send_file 工具 — 将本地文件发送给 QQ 用户或群。
+ * 内置 buzbuzz_send_file 工具 — 将本地文件发送给 BuzBuzz 用户或群（图片直接显示，可当表情包）。
  *
  *   - 发送目标默认自动定位（exec.agent → SessionManager.findByAgent → replyTarget），
  *     无需模型手动传 openid；显式 target 参数作为覆盖。
@@ -18,11 +18,13 @@ import { isPathAllowed, resolveAgentCwd, sendMediaFile, type MediaSenderLike } f
 /** 工具名（qqbot 前缀避免与其他通道的同名工具冲突） */
 export const SEND_FILE_TOOL_NAME = 'buzbuzz_send_file';
 
+// 用户 2026-12-04：机器人以为自己发不了表情包（原说明只写「交付文件」，还写着 QQ）。说清楚图片会直接显示、可以当表情包用。
+// 这段只有模型看得到，但模型可能照着说给用户听，所以不写 QQ。
 const DESCRIPTION =
-  'Send a local file (image, video, voice, or generic file) to the QQ user or group '
-  + 'of the current conversation. Pass the absolute path of a file that already exists on disk. '
-  + 'Use this when the user asks you to deliver a generated file (chart, report, exported data, '
-  + 'screenshot, etc.) or to send an existing media/file back to them.';
+  '把电脑上的文件发给当前私聊或群里的 BuzBuzz 用户。传一个已经存在的文件的绝对路径。'
+  + '图片（png / jpg / gif / webp）会直接显示在聊天里，可以当表情包用：用户发过的表情包和图片已经下载到本地（路径在上下文里），'
+  + '想回一个表情时可以直接发回去；也可以发你生成或找到的图片。其他文件会显示成文件卡片。'
+  + '用户要你交付生成的文件（图表、报告、导出的数据、截图等）时也用这个。';
 
 /** 发送器与分类发送的共享实现见 send-media.ts（扩展名分发 + 白名单为单一事实源） */
 export type { MediaSenderLike, MediaSendResult } from './send-media.ts';
