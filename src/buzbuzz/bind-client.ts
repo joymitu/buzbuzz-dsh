@@ -82,7 +82,7 @@ export class BindClient {
     const body = await safeJson(res);
     // 任务不存在 / 钥匙不对：当作过期，换新码
     if (res.status === 404 || res.status === 410) return { status: 'expired' };
-    if (!res.ok) throw new BindHttpError(errorMessage(body, `查询绑定状态失败（HTTP ${res.status}）`), res.status);
+    if (!res.ok) throw new BindHttpError(errorMessage(body, `查询连接状态失败（HTTP ${res.status}）`), res.status);
     const b = body as Record<string, unknown>;
     switch (b.status) {
       case 'pending':
@@ -91,7 +91,7 @@ export class BindClient {
         return { status: 'cancelled' };
       case 'confirmed': {
         const result = parseResult(b.result);
-        if (result === null) throw new BindHttpError('绑定结果不完整', res.status);
+        if (result === null) throw new BindHttpError('连接结果不完整', res.status);
         return { status: 'confirmed', result };
       }
       default:
