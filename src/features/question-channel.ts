@@ -132,7 +132,7 @@ export class QuestionChannel {
     const uq = ctx.get('userQuestions') as UserQuestionsServiceLike | undefined;
     if (!uq || uq.__qqQuestionPatched) return;
     if (typeof uq.ask !== 'function') {
-      this.logger.warn('im-buzbuzz: userQuestions service lacks ask() — QQ question channel disabled');
+      this.logger.warn('im-buzbuzz: userQuestions service lacks ask() — BuzBuzz question channel disabled');
       return;
     }
 
@@ -146,7 +146,7 @@ export class QuestionChannel {
     };
     Object.defineProperty(uq, '__qqQuestionPatched', { value: true, configurable: true, enumerable: false });
     this.uq = uq;
-    this.logger.info('im-buzbuzz: QQ question channel installed');
+    this.logger.info('im-buzbuzz: BuzBuzz question channel installed');
   }
 
   public uninstall(): void {
@@ -159,7 +159,7 @@ export class QuestionChannel {
     for (const [, entry] of this.pending) {
       this.clearTimer(entry);
       this.removeAbort(entry);
-      entry.reject(new QuestionChannelError('QQ question channel was unloaded before the user answered', ASK_ABORTED));
+      entry.reject(new QuestionChannelError('BuzBuzz question channel was unloaded before the user answered', ASK_ABORTED));
     }
     this.pending.clear();
   }
@@ -252,7 +252,7 @@ export class QuestionChannel {
       }
       entry.timer = setTimeout(() => this.onTimeout(key), this.config.askTimeoutMs);
       this.pending.set(key, entry);
-      this.logger.info(`im-buzbuzz: question sent to QQ, waiting for answer key=${key}`);
+      this.logger.info(`im-buzbuzz: question sent to BuzBuzz, waiting for answer key=${key}`);
     });
   }
 
@@ -276,7 +276,7 @@ export class QuestionChannel {
     this.pending.delete(key);
     this.clearTimer(entry);
     this.removeAbort(entry);
-    this.logger.info(`im-buzbuzz: question answered via QQ key=${key}`);
+    this.logger.info(`im-buzbuzz: question answered via BuzBuzz key=${key}`);
     entry.resolve({ answers: entry.collected });
   }
 
@@ -297,7 +297,7 @@ export class QuestionChannel {
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       this.logger.error(`im-buzbuzz: question send failed key=${record.sessionKey}: ${msg}`);
-      throw new Error(`failed to deliver question to QQ: ${msg}`);
+      throw new Error(`failed to deliver question to BuzBuzz: ${msg}`);
     }
   }
 

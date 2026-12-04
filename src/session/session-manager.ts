@@ -416,7 +416,7 @@ export class SessionManager {
     const events = this.host.sessionEvents(record.agent.session) as readonly SessionEventLike[];
     if (!events || events.length === 0) return '';
 
-    const lines: string[] = [`# QQ 会话导出\n`, `> session: ${record.sessionId}\n`];
+    const lines: string[] = [`# BuzBuzz 会话导出\n`, `> session: ${record.sessionId}\n`];
 
     for (const event of events) {
       if (event.type === 'user/message') {

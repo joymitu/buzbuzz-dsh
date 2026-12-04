@@ -220,7 +220,7 @@ describe('QuestionChannel.askViaQQ', () => {
       createLogger(),
     );
     await expect(ch.askViaQQ(makeRecord('sx'), { questions: [q2()] }))
-      .rejects.toThrow('failed to deliver question to QQ');
+      .rejects.toThrow('failed to deliver question to BuzBuzz');
   });
 
   it('rejects on abort signal', async () => {

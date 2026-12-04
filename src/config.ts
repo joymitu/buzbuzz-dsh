@@ -111,14 +111,14 @@ export interface ImQQBotConfig {
 /** 访问控制子 Schema（独立导出：config 路由的服务端校验复用） */
 export const AccessControlSchema: Schema<AccessControlConfig> = Schema.object({
   c2cMode: Schema.union(['open', 'allowlist', 'disabled']).default('open').description('C2C访问模式（默认开放）'),
-  c2cAllow: Schema.array(Schema.string()).default([]).description('C2C白名单（QQ OpenID）'),
+  c2cAllow: Schema.array(Schema.string()).default([]).description('私聊白名单（用户 OpenID）'),
   groupMode: Schema.union(['open', 'allowlist', 'disabled']).default('open').description('群聊访问模式（默认开放：群自带进群门槛 + @bot 触发）'),
   groupAllow: Schema.array(Schema.string()).default([]).description('群聊白名单（群 OpenID）'),
 });
 
 export const ConfigSchema: Schema<ImQQBotConfig> = Schema.object({
-  appId: Schema.string().default('').description('QQ 机器人 AppID'),
-  appSecret: Schema.string().default('').description('QQ 机器人 AppSecret'),
+  appId: Schema.string().default('').description('机器人 AppID'),
+  appSecret: Schema.string().default('').description('机器人 AppSecret'),
   provider: Schema.string().description('LLM provider name'),
   model: Schema.string().description('Model name'),
   preset: Schema.string().description('Agent preset id'),

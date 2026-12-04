@@ -13,11 +13,11 @@ export function pingCommand(): CategorizedCommand {
     name: 'bot-ping',
     category: 'buzbuzz',
     scope: 'all',
-    description: '测试当前 dsh 与 QQ 连接的网络延迟',
+    description: '测试 DeepSeek Harness 与 BuzBuzz 之间的网络延迟',
     usage: [
       '/bot-ping',
       '',
-      '测试 dsh 主机与 QQ 服务器之间的网络延迟。',
+      '测试这台电脑上的 DeepSeek Harness 与 BuzBuzz 服务器之间的网络延迟。',
       '返回网络传输耗时和插件处理耗时。',
     ].join('\n'),
     handler: (ctx) => {
