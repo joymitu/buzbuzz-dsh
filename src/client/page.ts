@@ -268,8 +268,8 @@ function BindingCard({ state, run }: {
           // 只有按钮太空，上面放 BuzBuzz 图标（用户 2026-12-05）
           h('span', { className: 'bbz-way-logo' }, h(BuzBuzzLogo, { size: 72 })),
           qr
-            ? h('a', { className: 'bbz-btn bbz-primary bbz-way-btn', href: qr.url, target: '_blank', rel: 'noreferrer' }, '在浏览器中打开')
-            : h('button', { className: 'bbz-btn bbz-primary bbz-way-btn', disabled: true }, '在浏览器中打开'),
+            ? h('a', { className: 'bbz-btn bbz-way-btn', href: qr.url, target: '_blank', rel: 'noreferrer' }, '在浏览器中打开')
+            : h('button', { className: 'bbz-btn bbz-way-btn', disabled: true }, '在浏览器中打开'),
         ),
       ),
     ),
