@@ -252,7 +252,7 @@ function BindingCard({ state, run }: {
     h('div', { className: 'bbz-bind-head' },
       h('p', { className: 'bbz-bind-title' }, '连接 BuzBuzz 机器人'),
       // 「新建机器人」的码（用户 2026-12-04）
-      h('p', { className: 'bbz-hint' }, state.newBot ? '连接后直接新建机器人' : '选一个已创建的机器人，或者新建一个'),
+      h('p', { className: 'bbz-hint' }, '选一个已创建的机器人，或者新建一个'),
     ),
     h('div', { className: 'bbz-bind-ways' },
       h('div', { className: 'bbz-way' },
