@@ -210,7 +210,7 @@ export function historyPrompt(items: HistoryItem[], maxChars = PROMPT_CHARS_MAX,
   if (summary) {
     const lines = recentLines(items, maxChars, RECENT_WITH_SUMMARY);
     return [
-      `下面是你和创建者以前的私聊（导入的，共 ${items.length} 条）：先是整理好的要点，再是最近的 ${lines.length} 条原话。${tail}`,
+      `下面是你和创建者以前的聊天记录（导入的，共 ${items.length} 条）：先是整理好的要点，再是最近的 ${lines.length} 条原话。${tail}`,
       '',
       '【要点】',
       summary,
@@ -221,7 +221,7 @@ export function historyPrompt(items: HistoryItem[], maxChars = PROMPT_CHARS_MAX,
   }
   const lines = recentLines(items, maxChars);
   return [
-    `下面是你和创建者以前的私聊记录（导入的，按时间从早到晚，共 ${lines.length} 条）。${tail}`,
+    `下面是你和创建者以前的聊天记录（导入的，按时间从早到晚，共 ${lines.length} 条）。${tail}`,
     '',
     ...lines,
   ].join('\n');
@@ -239,7 +239,7 @@ export function fingerprint(items: HistoryItem[]): string {
 export function summaryPrompt(items: HistoryItem[]): string {
   const lines = recentLines(items, SUMMARY_INPUT_CHARS_MAX);
   return [
-    '下面是一个聊天机器人（「你」）和它的主人（「创建者」）以前的私聊记录，按时间从早到晚。',
+    '下面是一个聊天机器人（「你」）和它的主人（「创建者」）以前的聊天记录，按时间从早到晚。',
     '请把它整理成一份 500 字以内的要点笔记，给这个机器人以后聊天时记得用。只写记录里真实出现过的事，不要编造、不要评价。',
     '优先记：创建者的身份和生活（工作、住在哪、家人朋友、宠物，带上名字）、喜好和习惯、发生过的事和提到的计划（带上大概时间）、',
     '你们之间的称呼和说话风格、约定过的事。寒暄、「嗯」「哈哈」这类没有信息的话不用记。',
