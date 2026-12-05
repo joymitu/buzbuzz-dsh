@@ -15,6 +15,21 @@ const CSS = `
 .bbz-qr-empty { width: 180px; height: 180px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
   background: var(--dsw-alias-bg-layer-3, #f5f5f5); color: var(--dsw-alias-label-tertiary, #999); font-size: 13px; }
 .bbz-title { font-size: 15px; font-weight: 600; margin: 4px 0 0; }
+.bbz-bind { display: flex; flex-direction: column; gap: 16px; padding: 24px; }
+.bbz-bind-notice { text-align: center; }
+.bbz-bind-head { text-align: center; display: flex; flex-direction: column; gap: 4px; }
+.bbz-bind-title { font-size: 17px; font-weight: 600; margin: 0; }
+.bbz-bind-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.bbz-way { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 20px 16px;
+  border-radius: var(--dsw-radius-md, 12px); background: var(--dsw-alias-bg-layer-2, #fafafa);
+  border: 1px solid var(--dsw-alias-border-l1, #efefef); text-align: center; }
+.bbz-way-title { font-size: 14px; font-weight: 600; margin: 0; }
+.bbz-way .bbz-qr, .bbz-way .bbz-qr-empty { width: 148px; height: 148px; }
+.bbz-way-body { flex: 1; display: flex; align-items: center; justify-content: center; }
+.bbz-way-btn { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 20px;
+  font-size: 14px; text-decoration: none; box-sizing: border-box; }
+.bbz-bind-error { text-align: center; }
+.bbz-bind-foot { display: flex; justify-content: center; align-items: center; gap: 8px; }
 .bbz-hint { color: var(--dsw-alias-label-secondary, #666); font-size: 13px; margin: 0; }
 .bbz-small { color: var(--dsw-alias-label-tertiary, #999); font-size: 12px; margin: 0; }
 .bbz-error { color: var(--dsw-alias-danger, #e5484d); font-size: 13px; margin: 0; }

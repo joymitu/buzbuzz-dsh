@@ -243,25 +243,39 @@ function BindingCard({ state, run }: {
   run: (a: PluginAction) => Promise<ActionResponse>;
 }): ReactNode {
   const qr = state.qr;
-  return h('div', { className: 'bbz-card bbz-center' },
+  // 两种用法并排（用户 2026-12-05）：想在手机上聊就扫码，想在电脑上聊就点按钮在电脑浏览器里打开连接页。
+  // 以前只有二维码、电脑那条写成「二维码显示异常？在浏览器中打开」，用户都拿手机扫、不知道有电脑版
+  return h('div', { className: 'bbz-card bbz-bind' },
     // 机器人被删后回到这里：最上面先说清楚（用户 2026-12-03）
-    state.notice ? h('p', { className: 'bbz-error', style: { marginTop: 0, marginBottom: 12 } }, state.notice) : null,
-    // 「新建机器人」的码：码上方说清楚（用户 2026-12-04）
-    state.newBot ? h('p', { className: 'bbz-hint', style: { marginTop: 0, marginBottom: 8 } }, '扫码后直接新建机器人') : null,
-    qr?.svg
-      ? h('img', { className: 'bbz-qr', src: qr.svg, alt: '连接 BuzBuzz 的二维码', width: 180, height: 180 })
-      : h('div', { className: 'bbz-qr-empty' }, qr ? '二维码暂时显示不了' : h('div', { className: 'bbz-spinner' })),
-    // 文案照官方 QQ 插件的绑定页（用户 2026-12-01）
-    h('p', { className: 'bbz-title' }, '扫码连接 BuzBuzz 机器人'),
-    h('p', { className: 'bbz-hint' }, '打开手机相机扫码，连接 BuzBuzz，选一个已创建的机器人或新建一个'),
-    qr ? h('a', { className: 'bbz-link', href: qr.url, target: '_blank', rel: 'noreferrer' }, '二维码显示异常？在浏览器中打开') : null,
-    state.error ? h('p', { className: 'bbz-error' }, `${state.error}，正在重试…`) : null,
-    h('div', { className: 'bbz-row', style: { marginTop: 8 } },
-      h('button', { className: 'bbz-btn', onClick: () => void run({ action: 'refresh' }) }, '刷新二维码'),
-      // 扫码页不放「新建机器人」（用户 2026-12-04：第一次来的人会以为要先点它才能扫；网页连接页自己就能选「创建新机器人」）。
-      // 「已连接」页的「新建机器人」保留（要先断开再出码）
+    state.notice ? h('p', { className: 'bbz-error bbz-bind-notice' }, state.notice) : null,
+    h('div', { className: 'bbz-bind-head' },
+      h('p', { className: 'bbz-bind-title' }, '连接 BuzBuzz 机器人'),
+      // 「新建机器人」的码（用户 2026-12-04）
+      h('p', { className: 'bbz-hint' }, state.newBot ? '连接后直接新建机器人' : '选一个已创建的机器人，或者新建一个'),
     ),
-    h('p', { className: 'bbz-small' }, '二维码过期会自动换新'),
+    h('div', { className: 'bbz-bind-ways' },
+      h('div', { className: 'bbz-way' },
+        h('p', { className: 'bbz-way-title' }, '想在手机上聊'),
+        qr?.svg
+          ? h('img', { className: 'bbz-qr', src: qr.svg, alt: '连接 BuzBuzz 的二维码', width: 148, height: 148 })
+          : h('div', { className: 'bbz-qr-empty' }, qr ? '二维码暂时显示不了' : h('div', { className: 'bbz-spinner' })),
+        h('p', { className: 'bbz-hint' }, '打开手机相机扫码'),
+      ),
+      h('div', { className: 'bbz-way' },
+        h('p', { className: 'bbz-way-title' }, '想在电脑上聊'),
+        h('div', { className: 'bbz-way-body' },
+          qr
+            ? h('a', { className: 'bbz-btn bbz-primary bbz-way-btn', href: qr.url, target: '_blank', rel: 'noreferrer' }, '在浏览器中打开')
+            : h('button', { className: 'bbz-btn bbz-primary bbz-way-btn', disabled: true }, '在浏览器中打开'),
+        ),
+      ),
+    ),
+    state.error ? h('p', { className: 'bbz-error bbz-bind-error' }, `${state.error}，正在重试…`) : null,
+    // 扫码页不放「新建机器人」（用户 2026-12-04：第一次来的人会以为要先点它；网页连接页自己就能选「创建新机器人」）
+    h('div', { className: 'bbz-bind-foot' },
+      h('span', { className: 'bbz-small' }, '二维码过期会自动换新'),
+      h('button', { className: 'bbz-link', onClick: () => void run({ action: 'refresh' }) }, '刷新'),
+    ),
   );
 }
 
