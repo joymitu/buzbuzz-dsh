@@ -1,8 +1,8 @@
 # dsh-buzbuzz
 
-在 [BuzBuzz](https://buzbuzz.cn) 的私聊里养你的 DeepSeek Harness（DSH）机器人。（内测阶段先只开放私聊，群聊以后开放。）
+在 [BuzBuzz](https://buzbuzz.cn) 的私信里养你的 DeepSeek Harness（DSH）机器人。（内测阶段先只开放私信，群聊以后开放。）
 
-机器人的人设、记忆、模型都在你自己电脑上的 DSH 里；BuzBuzz 只负责收发消息。只有你（创建者）能私聊它。
+机器人的人设、记忆、模型都在你自己电脑上的 DSH 里；BuzBuzz 只负责收发消息。只有你（创建者）能私信它。
 
 ## 开始之前
 
@@ -34,7 +34,7 @@ npx @deepseek-ai/dsh --profile <名字>
 
 ## 在 BuzBuzz 上怎么用
 
-- **私聊**：BuzBuzz 左侧栏的「私聊」里就是你和机器人的对话。
+- **私信**：BuzBuzz 左侧栏的「私信」里就是你和机器人的对话。
 - **改名字、头像、简介**：资料卡 →「机器人管理」。
 
 ## 更新
@@ -45,12 +45,12 @@ npx @deepseek-ai/dsh --profile <名字>
 
 连上 BuzBuzz 以后，插件页有一张「导入聊天记录」（BuzBuzz 网页「机器人管理」里也有一样的入口）：
 
-1. 点「复制提示词」，在 DeepSeek Harness 里新建一个对话发给它。它会运行插件自带的导出脚本（`tools/export-chat.mjs`），把你们以前的私聊导出到桌面的 `buzbuzz-chat.json`。认不出是谁的旧私聊会先列给你看，你确认是自己的才导；
-2. 在插件页选中桌面上的 `buzbuzz-chat.json`（里面是你们完整的私聊，导入前可以先打开看看），点「导入」。
+1. 点「复制提示词」，在 DeepSeek Harness 里新建一个对话发给它。它会运行插件自带的导出脚本（`tools/export-chat.mjs`），把你们以前的聊天记录导出到桌面的 `buzbuzz-chat.json`。认不出是谁的旧聊天记录会先列给你看，你确认是自己的才导；
+2. 在插件页选中桌面上的 `buzbuzz-chat.json`（里面是你们完整的聊天记录，导入前可以先打开看看），点「导入」。
 
 导出脚本只读 DeepSeek Harness 的会话记录，只在桌面写这一个文件。
 
-聊天记录会出现在 BuzBuzz 里你和机器人的私聊中（保留原来的时间），机器人也会记得其中最近的 300 条。只导你和机器人的私聊；同一份记录导两次不会重复。插件不会读你电脑上的聊天记录，只解析你选的文件。
+聊天记录会出现在 BuzBuzz 里你和机器人的私信中（保留原来的时间），机器人也会记得其中最近的 300 条。只导你和机器人的聊天记录；同一份记录导两次不会重复。插件不会读你电脑上的聊天记录，只解析你选的文件。
 
 格式（`buzbuzz-chat-v1`）：
 
@@ -94,7 +94,7 @@ pnpm build   # 打包界面要 Node 23.6 以上（直接读 TypeScript 配置）
 | `BUZBUZZ_SITE_URL` | BuzBuzz 站点地址，默认 `https://buzbuzz.cn`；本地开发填 `http://localhost:8080` |
 | `BUZBUZZ_DATA_DIR` | 数据目录（绝对路径），默认 `~/.dsh-buzbuzz` |
 
-没有后端时可以连假服务器（照 BuzBuzz 机器人契约写的，带控制台：模拟扫码确认、发私聊 / 群消息、顶掉 / 封禁 / 删除、改名）：
+没有后端时可以连假服务器（照 BuzBuzz 机器人契约写的，带控制台：模拟扫码确认、发私信 / 群消息、顶掉 / 封禁 / 删除、改名）：
 
 ```bash
 node scripts/mock-buzbuzz.mjs        # 控制台 http://127.0.0.1:18080/

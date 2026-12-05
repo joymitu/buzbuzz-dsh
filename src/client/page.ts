@@ -177,16 +177,16 @@ function ImportCard({ botName }: { botName: string }): ReactNode {
 
   return h('div', { className: 'bbz-card' },
     h('p', { className: 'bbz-section-title' }, '导入聊天记录'),
-    h('p', { className: 'bbz-hint' }, `把你以前和「${botName}」的私聊记录搬过来：聊天记录会出现在 BuzBuzz 的私聊里，机器人也会记得这些对话。`),
+    h('p', { className: 'bbz-hint' }, `把你以前和「${botName}」的聊天记录搬过来：聊天记录会出现在 BuzBuzz 的私信里，机器人也会记得这些对话。`),
     h('div', { className: 'bbz-field' },
-      h('span', { className: 'bbz-label' }, '1. 复制提示词，在你电脑上的 DeepSeek Harness 里新建一个对话发给它，它会用 BuzBuzz 插件自带的脚本，把你们以前的私聊导出到桌面的 buzbuzz-chat.json。中途它会问你是否允许，点「允许一次」就行'),
+      h('span', { className: 'bbz-label' }, '1. 复制提示词，在你电脑上的 DeepSeek Harness 里新建一个对话发给它，它会用 BuzBuzz 插件自带的脚本，把你们以前的聊天记录导出到桌面的 buzbuzz-chat.json。中途它会问你是否允许，点「允许一次」就行'),
       h('textarea', { className: 'bbz-textarea bbz-textarea-sm', readOnly: true, value: importPrompt() }),
       h('div', { className: 'bbz-row', style: { justifyContent: 'flex-start' } },
         h('button', { className: 'bbz-btn', onClick: () => void copyText(importPrompt()).then((ok) => setCopied(ok ? '已复制' : '复制失败，请手动选中复制')) }, '复制提示词'),
         copied ? h('span', { className: 'bbz-small' }, copied) : null),
     ),
     h('div', { className: 'bbz-field' },
-      h('span', { className: 'bbz-label' }, '2. 选中桌面上的 buzbuzz-chat.json（里面是你们完整的私聊，导入前可以先打开看看）'),
+      h('span', { className: 'bbz-label' }, '2. 选中桌面上的 buzbuzz-chat.json（里面是你们完整的聊天记录，导入前可以先打开看看）'),
       h('div', { className: 'bbz-row', style: { justifyContent: 'flex-start' } },
         h('button', { className: 'bbz-btn', disabled: !!progress, onClick: () => fileRef.current?.click() }, fileName ? '重新选择' : '选择文件'),
         fileName ? h('span', { className: 'bbz-small' }, fileName) : null),
@@ -205,10 +205,10 @@ function ImportCard({ botName }: { botName: string }): ReactNode {
       ? h('p', { className: 'bbz-hint' }, '这些记录都已经导入过了（或没通过审核），没有新导入的。')
       : done
       ? h('p', { className: 'bbz-hint' }, `导入好了：${done.imported} 条${done.skipped > 0 ? `，跳过 ${done.skipped} 条（已经导入过的，或没通过审核的）` : ''}。`
-        + `去 BuzBuzz 和「${botName}」的私聊里就能看到，机器人也会记得这些对话（会先整理成要点）。`)
+        + `去 BuzBuzz 和「${botName}」的私信里就能看到，机器人也会记得这些对话（会先整理成要点）。`)
       : null,
     h('div', { className: 'bbz-actions' },
-      h('span', { className: 'bbz-small', style: { flex: 1 } }, '只导你和这个机器人的私聊。同一份记录导两次不会重复。'),
+      h('span', { className: 'bbz-small', style: { flex: 1 } }, '只导你和这个机器人的聊天记录。同一份记录导两次不会重复。'),
       h('button', { className: 'bbz-btn bbz-primary', disabled: !parsed?.ok || !!progress, onClick: () => void run() }, progress ?? '导入'),
     ),
   );
@@ -313,8 +313,8 @@ function ConnectedCard({ bot, appId, issue, run }: {
     issue ? h('p', { className: 'bbz-error', style: { marginTop: 12 } }, issue.text) : null,
     h('p', { className: 'bbz-small', style: { marginTop: 12 } },
       GROUPS_ENABLED
-        ? `去 BuzBuzz 的私聊里和「${name}」说话；想让它进群，在私聊页右上角点「添加到群聊」。`
-        : `去 BuzBuzz 的私聊里和「${name}」说话。`),
+        ? `去 BuzBuzz 的私信里和「${name}」说话；想让它进群，在私信页右上角点「添加到群聊」。`
+        : `去 BuzBuzz 的私信里和「${name}」说话。`),
     h('div', { className: 'bbz-row', style: { justifyContent: 'flex-start', marginTop: 12 } },
       // 用户 2026-12-04：「更换」和「解绑」做的是同一件事，合成「断开连接」；加「新建机器人」。
       // 「刷新状态」同日删掉：页面每 1.5 秒自己刷新，点了没变化，用户看不懂
@@ -410,10 +410,10 @@ function SettingsCard(): ReactNode {
     h('p', { className: 'bbz-section-title' }, '人设'),
     h('div', { className: 'bbz-field' },
       // 群聊没开放时只有私聊，标题就叫「人设」下面一个框
-      GROUPS_ENABLED ? h('span', { className: 'bbz-label' }, '私聊人设') : null,
+      GROUPS_ENABLED ? h('span', { className: 'bbz-label' }, '私信人设') : null,
       h('textarea', {
         className: 'bbz-textarea', value: settings.dmPersona, maxLength: PERSONA_MAX,
-        placeholder: GROUPS_ENABLED ? '和你私聊时它是谁、怎么说话……只在私聊里用' : '它是谁、怎么跟你说话……',
+        placeholder: GROUPS_ENABLED ? '和你私信时它是谁、怎么说话……只在私信里用' : '它是谁、怎么跟你说话……',
         onChange: (e: { target: { value: string } }) => patch({ dmPersona: e.target.value }),
       }),
       h('span', { className: 'bbz-count' }, `${settings.dmPersona.length} / ${PERSONA_MAX}`),

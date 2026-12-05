@@ -111,7 +111,7 @@ export interface ImQQBotConfig {
 /** 访问控制子 Schema（独立导出：config 路由的服务端校验复用） */
 export const AccessControlSchema: Schema<AccessControlConfig> = Schema.object({
   c2cMode: Schema.union(['open', 'allowlist', 'disabled']).default('open').description('C2C访问模式（默认开放）'),
-  c2cAllow: Schema.array(Schema.string()).default([]).description('私聊白名单（用户 OpenID）'),
+  c2cAllow: Schema.array(Schema.string()).default([]).description('私信白名单（用户 OpenID）'),
   groupMode: Schema.union(['open', 'allowlist', 'disabled']).default('open').description('群聊访问模式（默认开放：群自带进群门槛 + @bot 触发）'),
   groupAllow: Schema.array(Schema.string()).default([]).description('群聊白名单（群 OpenID）'),
 });
@@ -125,7 +125,7 @@ export const ConfigSchema: Schema<ImQQBotConfig> = Schema.object({
   cwd: Schema.string().description('Agent working directory (default ~/.dsh-buzbuzz/workspace)'),
   requireMention: Schema.boolean().default(true).description('群聊是否需要@bot触发'),
   groupPrompt: Schema.string().description('群聊额外system prompt'),
-  directPrompt: Schema.string().description('私聊额外system prompt'),
+  directPrompt: Schema.string().description('私信额外system prompt'),
   textChunkLimit: Schema.number().default(4500).description('单条消息最大字符数'),
   streaming: Schema.boolean().default(true).description('是否启用流式输出（群聊始终不启用）'),
   sessionIdleTimeout: Schema.number().default(30 * 60 * 1000).description('会话闲置超时(ms)'),

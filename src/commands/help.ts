@@ -29,7 +29,7 @@ export function helpCommand(
         const out: string[] = [];
         for (const cmd of cmds) {
           const name = Array.isArray(cmd.name) ? cmd.name[0] : cmd.name;
-          const scopeTag = cmd.scope === 'c2c' ? ' 💬私聊' : cmd.scope === 'group' ? ' 👥群聊' : '';
+          const scopeTag = cmd.scope === 'c2c' ? ' 💬私信' : cmd.scope === 'group' ? ' 👥群聊' : '';
           // 用户 2026-12-04：BuzBuzz 网页不认 <buzbuzz-cmd-input/> 这种可点按钮标签，会原样显示成乱码，改成纯文字
           out.push(`/${name}${scopeTag}　${cmd.description ?? ''}`);
         }
