@@ -126,7 +126,30 @@ describe('runBinding', () => {
     const result = await runBinding(new BindClient({ base: 'b', userAgent: 't', fetch }), new AbortController().signal, {
       onTask: () => {}, onError: (m) => errors.push(m),
     }, { sleep: noSleep });
-    expect(errors).toEqual(['ECONNREFUSED']);
+    expect(errors).toEqual(['网络连不上 BuzBuzz，请检查网络']);
+    expect(result?.appId).toBe('1');
+  });
+
+  it('给用户看的报错：太频繁照说，其他回应一律「暂时拿不到二维码」，原话只进日志', async () => {
+    const replies = [
+      jsonRes(401, { message: '请先登录', code: 'UNAUTHORIZED' }),
+      jsonRes(429, { message: '操作太频繁，请稍后再试' }),
+      jsonRes(502, null),
+      jsonRes(200, { taskId: 't' }),
+    ];
+    let n = 0;
+    const fetch: FetchLike = async (_url, init) => {
+      if (n < replies.length) return replies[n++]!;
+      if (init?.method === 'POST') return jsonRes(200, { taskId: 't', pollKey: 'k', connectUrl: 'u', expiresAt: new Date(Date.now() + 60_000).toISOString() });
+      return jsonRes(200, { status: 'confirmed', result: { appId: '1', secret: 's' } });
+    };
+    const errors: string[] = [];
+    const details: string[] = [];
+    const result = await runBinding(new BindClient({ base: 'b', userAgent: 't', fetch }), new AbortController().signal, {
+      onTask: () => {}, onError: (m, d) => { errors.push(m); details.push(d); },
+    }, { sleep: noSleep });
+    expect(errors).toEqual(['暂时拿不到二维码', '操作太频繁，请稍后再试', '暂时拿不到二维码', '暂时拿不到二维码']);
+    expect(details[0]).toBe('请先登录');
     expect(result?.appId).toBe('1');
   });
 

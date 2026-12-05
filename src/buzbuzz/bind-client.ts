@@ -103,8 +103,20 @@ export class BindClient {
 export interface RunBindingCallbacks {
   /** 新二维码（含自动换码） */
   onTask(task: BindTask): void;
-  /** 出错但还会重试（网络断了、服务端 5xx） */
-  onError(message: string): void;
+  /** 出错但还会重试（网络断了、服务端 5xx）。message 是给用户看的（bindErrorText），detail 是原始报错，记日志用 */
+  onError(message: string, detail: string): void;
+}
+
+/**
+ * 拿二维码 / 查连接状态出错时给用户看的话（用户 2026-12-05 定）。不再把后端原话露出来：
+ * 正式站没上机器人时后端回的是「请先登录」，用户以为要去登录什么。页面会在后面接「，正在重试…」。
+ * - 429：后端原话「操作太频繁，请稍后再试」本身看得懂，还告诉用户别再点了
+ * - 根本没收到回应（断网、代理 / 防火墙拦了、域名解析不了、服务器没开）：让用户检查网络
+ * - 收到了回应但不对（服务器出错、网站还没有这个功能、返回内容不全）：用户自己处理不了，只说拿不到
+ */
+export function bindErrorText(err: unknown): string {
+  if (err instanceof BindHttpError) return err.status === 429 ? '操作太频繁，请稍后再试' : '暂时拿不到二维码';
+  return '网络连不上 BuzBuzz，请检查网络';
 }
 
 export interface RunBindingOptions {
@@ -147,8 +159,7 @@ export async function runBinding(
       if (st.status === 'expired' || st.status === 'cancelled') task = null;
     } catch (err) {
       if (signal.aborted) break;
-      const message = err instanceof Error ? err.message : String(err);
-      callbacks.onError(message);
+      callbacks.onError(bindErrorText(err), err instanceof Error ? err.message : String(err));
       const delay = retryDelays[Math.min(failures, retryDelays.length - 1)] ?? 30000;
       failures += 1;
       await sleep(delay, signal).catch(() => undefined);
