@@ -25,7 +25,8 @@ const CSS = `
   border: 1px solid var(--dsw-alias-border-l1, #efefef); text-align: center; }
 .bbz-way-title { font-size: 14px; font-weight: 600; margin: 0; }
 .bbz-way .bbz-qr, .bbz-way .bbz-qr-empty { width: 148px; height: 148px; }
-.bbz-way-body { flex: 1; display: flex; align-items: center; justify-content: center; }
+.bbz-way-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; }
+.bbz-way-logo { display: flex; }
 .bbz-way-btn { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 20px;
   font-size: 14px; text-decoration: none; box-sizing: border-box; }
 .bbz-bind-error { text-align: center; }

@@ -21,6 +21,7 @@ import {
   type UpdateInfo,
   type ReplyIssue,
 } from '../shared/buzbuzz-protocol.ts';
+import { BuzBuzzLogo } from './logo.ts';
 import { IMPORT_FILE_MAX, importBatches, importPrompt, parseChatExport, type ParseResult } from '../shared/chat-import.ts';
 
 type Loaded =
@@ -264,6 +265,8 @@ function BindingCard({ state, run }: {
       h('div', { className: 'bbz-way' },
         h('p', { className: 'bbz-way-title' }, '想在电脑上聊'),
         h('div', { className: 'bbz-way-body' },
+          // 只有按钮太空，上面放 BuzBuzz 图标（用户 2026-12-05）
+          h('span', { className: 'bbz-way-logo' }, h(BuzBuzzLogo, { size: 72 })),
           qr
             ? h('a', { className: 'bbz-btn bbz-primary bbz-way-btn', href: qr.url, target: '_blank', rel: 'noreferrer' }, '在浏览器中打开')
             : h('button', { className: 'bbz-btn bbz-primary bbz-way-btn', disabled: true }, '在浏览器中打开'),
