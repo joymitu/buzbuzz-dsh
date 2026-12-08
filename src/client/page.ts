@@ -1,13 +1,13 @@
 /**
  * BuzBuzz 插件页（设置页栏目、左边栏页面共用同一个组件）。
- * 照 BuzBuzz 仓库交接包《养大肥鱼一期-界面设计稿》§11：未连接只显示二维码；绑定后下面才有人设、基础设置、导入聊天记录。
+ * 照 BuzBuzz 仓库交接包《养大肥鱼一期-界面设计稿》§11：未连接只显示二维码；绑定后下面才有人设、基础设置。
+ * 导入聊天记录只在 BuzBuzz 连接页「创建机器人」时选（用户 2026-12-08：创建后不再给入口，插件页这里也去掉了）。
  */
 import { createElement as h, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ACTION_PATH,
   DEFAULT_SETTINGS,
   PERSONA_MAX,
-  IMPORT_PATH,
   SETTINGS_PATH,
   GROUPS_ENABLED,
   STATE_PATH,
@@ -17,12 +17,10 @@ import {
   type PluginAction,
   type PluginSettings,
   type PluginState,
-  type ImportBatchResult,
   type UpdateInfo,
   type ReplyIssue,
 } from '../shared/buzbuzz-protocol.ts';
 import { BuzBuzzLogo } from './logo.ts';
-import { IMPORT_FILE_MAX, importBatches, importPrompt, parseChatExport, type ParseResult } from '../shared/chat-import.ts';
 
 type Loaded =
   | { kind: 'loading' }
@@ -89,8 +87,6 @@ export function BuzBuzzPanel(): ReactNode {
     // 人设、基础设置只在绑定过机器人后显示（用户 2026-12-02：还没绑定就不要人设框和基础设置；推翻 12-01「一直显示」）。
     // 扫码中不显示；连接中 / 已停下（本机有凭据）照旧显示
     state.phase === 'binding' ? null : h(SettingsCard),
-    // 导入聊天记录只给创建时选了导入的机器人（BuzBuzz V70）；老后端不给这个字段时照旧显示
-    state.phase === 'connected' && state.bot?.importAllowed !== false ? h(ImportCard, { botName: state.bot?.name ?? '机器人' }) : null,
   );
 }
 
@@ -123,94 +119,6 @@ function UpdateBanner(): ReactNode {
         h('button', { className: 'bbz-btn bbz-primary', disabled: info.status === 'updating', onClick: () => void update() },
           info.status === 'updating' ? '更新中…' : '更新')),
     info.status === 'error' && info.error ? h('p', { className: 'bbz-error' }, info.error) : null,
-  );
-}
-
-// ── 导入聊天记录（用户 2026-11-30：给提示词让用户发给自己的 DSH，DSH 从自己的会话记录里打包成文件；我们只解析；BuzBuzz 网页「机器人管理」里有一样的入口） ──
-
-
-function fmtDay(ms: number): string {
-  const d = new Date(ms);
-  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
-}
-
-async function copyText(text: string): Promise<boolean> {
-  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
-}
-
-function ImportCard({ botName }: { botName: string }): ReactNode {
-  const fileRef = useRef<HTMLInputElement | null>(null);
-  const [copied, setCopied] = useState<string | null>(null);
-  const [fileName, setFileName] = useState<string | null>(null);
-  const [parsed, setParsed] = useState<ParseResult | null>(null);
-  const [progress, setProgress] = useState<string | null>(null);
-  const [done, setDone] = useState<{ imported: number; skipped: number } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const choose = async (f: File | undefined): Promise<void> => {
-    if (!f) return;
-    setDone(null); setError(null); setParsed(null); setFileName(f.name);
-    if (f.size > IMPORT_FILE_MAX) { setParsed({ ok: false, errors: ['文件太大了（最多 10MB），请分成几份分别导入'] }); return; }
-    setParsed(parseChatExport(await f.text()));
-  };
-
-  const run = async (): Promise<void> => {
-    if (!parsed?.ok || progress) return;
-    const batches = importBatches(parsed.messages);
-    let imported = 0, skipped = 0;
-    setError(null);
-    try {
-      for (let i = 0; i < batches.length; i++) {
-        setProgress(batches.length > 1 ? `导入中 ${i + 1}/${batches.length}…` : '导入中…');
-        const res = await fetch(IMPORT_PATH, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages: batches[i] }) });
-        const r = (await res.json().catch(() => null)) as ImportBatchResult | null;
-        if (!r || !r.ok) throw new Error(r?.error ?? `导入失败（${res.status}）`);
-        imported += r.imported ?? 0; skipped += r.skipped ?? 0;
-      }
-      setDone({ imported, skipped });
-      setParsed(null); setFileName(null);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setError(`${msg}${imported > 0 ? `（已经导入 ${imported} 条，再导一次不会重复）` : ''}`);
-    } finally { setProgress(null); }
-  };
-
-  return h('div', { className: 'bbz-card' },
-    h('p', { className: 'bbz-section-title' }, '导入聊天记录'),
-    h('p', { className: 'bbz-hint' }, `把你以前和「${botName}」的聊天记录搬过来：聊天记录会出现在 BuzBuzz 的私信里，机器人也会记得这些对话。`),
-    h('div', { className: 'bbz-field' },
-      h('span', { className: 'bbz-label' }, '1. 复制提示词，在你电脑上的 DeepSeek Harness 里新建一个对话发给它，它会用 BuzBuzz 插件自带的脚本，把你们以前的聊天记录导出到桌面的 buzbuzz-chat.json。中途它会问你是否允许，点「允许一次」就行'),
-      h('textarea', { className: 'bbz-textarea bbz-textarea-sm', readOnly: true, value: importPrompt() }),
-      h('div', { className: 'bbz-row', style: { justifyContent: 'flex-start' } },
-        h('button', { className: 'bbz-btn', onClick: () => void copyText(importPrompt()).then((ok) => setCopied(ok ? '已复制' : '复制失败，请手动选中复制')) }, '复制提示词'),
-        copied ? h('span', { className: 'bbz-small' }, copied) : null),
-    ),
-    h('div', { className: 'bbz-field' },
-      h('span', { className: 'bbz-label' }, '2. 选中桌面上的 buzbuzz-chat.json（里面是你们完整的聊天记录，导入前可以先打开看看）'),
-      h('div', { className: 'bbz-row', style: { justifyContent: 'flex-start' } },
-        h('button', { className: 'bbz-btn', disabled: !!progress, onClick: () => fileRef.current?.click() }, fileName ? '重新选择' : '选择文件'),
-        fileName ? h('span', { className: 'bbz-small' }, fileName) : null),
-      h('input', { ref: fileRef, type: 'file', accept: '.json,.txt,application/json,text/plain', hidden: true,
-        onChange: (e: { target: HTMLInputElement }) => { void choose(e.target.files?.[0]); e.target.value = ''; } }),
-    ),
-    parsed && !parsed.ok
-      ? h('div', { className: 'bbz-error' }, h('div', null, '这份文件导不了：'), ...parsed.errors.map((x, i) => h('div', { key: i }, `· ${x}`)))
-      : null,
-    parsed?.ok
-      ? h('p', { className: 'bbz-hint' }, `共 ${parsed.messages.length} 条：你说的 ${parsed.mine} 条，机器人说的 ${parsed.bot} 条；`
-        + (fmtDay(parsed.first) === fmtDay(parsed.last) ? fmtDay(parsed.first) : `${fmtDay(parsed.first)} 到 ${fmtDay(parsed.last)}`))
-      : null,
-    error ? h('p', { className: 'bbz-error' }, error) : null,
-    done && done.imported === 0
-      ? h('p', { className: 'bbz-hint' }, '这些记录都已经导入过了（或没通过审核），没有新导入的。')
-      : done
-      ? h('p', { className: 'bbz-hint' }, `导入好了：${done.imported} 条${done.skipped > 0 ? `，跳过 ${done.skipped} 条（已经导入过的，或没通过审核的）` : ''}。`
-        + `去 BuzBuzz 和「${botName}」的私信里就能看到，机器人也会记得这些对话（会先整理成要点）。`)
-      : null,
-    h('div', { className: 'bbz-actions' },
-      h('span', { className: 'bbz-small', style: { flex: 1 } }, '只导你和这个机器人的聊天记录。同一份记录导两次不会重复。'),
-      h('button', { className: 'bbz-btn bbz-primary', disabled: !parsed?.ok || !!progress, onClick: () => void run() }, progress ?? '导入'),
-    ),
   );
 }
 
