@@ -13,6 +13,8 @@ import type { PluginStore, StoredCredentials } from './store.ts';
 export interface GatewayHooks {
   onReady(profile: BotProfile | null): void;
   onDisconnected(code: number, reason: string, willReconnect: boolean): void;
+  /** 断线后 SDK 用 RESUME 续上了（不会再有 READY）：也算连上 */
+  onResumed?(): void;
   onProfileUpdate(profile: BotProfile): void;
   /** SDK 第一次连就失败（换通行证被拒等） */
   onStartFailed?(message: string): void;
@@ -39,7 +41,7 @@ export interface ControllerOptions {
   onQrForTerminal?: (url: string) => void;
   now?: () => number;
   /**
-   * 断线后多久还没连回来就整个重启连接（默认 60 秒）。SDK 自己重连时会一直用缓存的旧通行证，
+   * 断线后多久还没连回来就整个重启连接（默认 15 秒）。SDK 自己重连时会一直用缓存的旧通行证，
    * 服务端那边通行证失效了（比如被清掉）就永远连不回来；重启连接会重新换通行证。
    */
   restartAfterMs?: number;
@@ -51,7 +53,8 @@ export interface ControllerOptions {
   notifyOffline?: (appId: string, appSecret: string) => Promise<void>;
 }
 
-const DEFAULT_RESTART_AFTER_MS = 60_000;
+// 原来 60 秒：SDK 自己的重连退避会拉到 30、60 秒，服务器恢复后界面要转很久才好（2026-12-08）
+const DEFAULT_RESTART_AFTER_MS = 15_000;
 
 /** BuzBuzz 关闭连接时带的原因文字（契约 §5.4，统一用 4915） */
 const REASON_MAP: Record<string, { reason: StopReason; message: string }> = {
@@ -326,6 +329,13 @@ export class PluginController {
         const replyIssue = this.state.phase === 'connected' ? this.state.replyIssue ?? null : this.lastReplyIssue;
         this.state = { phase: 'connected', appId: creds.appId, bot, replyIssue };
         this.opts.onHistoryChanged?.();
+      },
+      onResumed: () => {
+        if (gen !== this.generation) return;
+        // 原来只认 READY：续上了界面还停在「正在重连」，等到兜底重启才好（2026-12-08）
+        if (this.state.phase !== 'connecting') return;
+        this.clearRestartTimer();
+        this.state = { phase: 'connected', appId: creds.appId, bot: currentBot(this.state), replyIssue: this.lastReplyIssue };
       },
       onHistoryImported: () => {
         if (gen !== this.generation) return;

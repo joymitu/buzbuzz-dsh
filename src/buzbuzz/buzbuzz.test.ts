@@ -355,6 +355,20 @@ describe('PluginController', () => {
     await controller.dispose();
   });
 
+  it('断线后 RESUME 续上：马上显示已连接，不再等兜底重启（2026-12-08）', async () => {
+    const { controller, starts, hooks } = setup({ creds: true, restartAfterMs: 30 });
+    controller.start();
+    await tick();
+    hooks().onReady({ name: '肥啾', avatarUrl: null });
+    hooks().onDisconnected(1006, '', true);
+    expect(controller.getState()).toMatchObject({ phase: 'connecting', reconnecting: true });
+    hooks().onResumed?.();
+    expect(controller.getState()).toMatchObject({ phase: 'connected', bot: { name: '肥啾' } });
+    await new Promise((r) => setTimeout(r, 60));
+    expect(starts).toEqual(['111']);
+    await controller.dispose();
+  });
+
   it('断线重连中 / 被顶掉', async () => {
     const { controller, hooks, stops } = setup({ creds: true });
     controller.start();

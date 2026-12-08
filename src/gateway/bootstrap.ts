@@ -187,6 +187,16 @@ export async function bootstrapGateway(
     logger.warn(`qqbot-nodejs SDK 不支持 disconnected 事件（请升级 @tencent-connect/qqbot-nodejs 至 1.0.5+）: ${err instanceof Error ? err.message : String(err)}`);
   }
 
+  // 断线后续上（RESUME）不会再发 READY，要单独听；旧版 SDK 没这个事件就跳过
+  try {
+    bot.on('resumed', () => {
+      logger.info(`[im-buzbuzz] 已重新连上 BuzBuzz，appId=${config.appId}`);
+      hooks?.onResumed?.();
+    });
+  } catch (err) {
+    logger.warn(`qqbot-nodejs SDK 不支持 resumed 事件: ${err instanceof Error ? err.message : String(err)}`);
+  }
+
   bot.on('ready', (data: unknown) => {
     logger.info(`[im-buzbuzz] 已连接 BuzBuzz，appId=${config.appId}`);
     hooks?.onReady(parseBotProfile((data as { bot_profile?: unknown } | null)?.bot_profile));
