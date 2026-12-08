@@ -2,6 +2,9 @@
  * 插件自己检查更新（用户 2026-11-30：用户一直装着旧版不行，有新版时提示，点一下自动更新）。
  *
  * - 开机后、之后每 6 小时查一次 npm 上 dsh-buzbuzz 的最新版本，比现在装的新就在插件页上方提示。
+ * - 另外插件页每次来问（每 10 分钟一次）时，如果上一次检查已经超过 5 分钟，就顺手再查一次：
+ *   不然发了新版，用户要等最长 6 小时才看得到「有新版」（用户 2026-12-08 实测：0.3.14 发了，
+ *   插件页一直没提示，因为 DSH 是发版前启动的）。
  * - 点「更新」：调用 DeepSeek Harness 自己的装插件命令 `dsh plugin --profile <配置名> add dsh-buzbuzz@<新版本>`，
  *   跟用户在 DSH「插件」里装是同一条路。装完要重启 DSH 才生效（插件代码已经加载进内存，做不到不重启就换）。
  * - 只装 dsh-buzbuzz 自己、只装 npm 上查到的那个确切版本。
@@ -17,6 +20,8 @@ import type { Logger } from '../types.ts';
 const PACKAGE = 'dsh-buzbuzz';
 const REGISTRY = 'https://registry.npmjs.org';
 const CHECK_EVERY_MS = 6 * 3600_000;
+/** 插件页来问的时候，距上次检查超过这么久就再查一次（页面每 10 分钟问一次） */
+const STALE_MS = 5 * 60_000;
 
 /** a > b ？（只比 x.y.z，预发布版本不算新） */
 export function newerVersion(a: string, b: string): boolean {
@@ -59,6 +64,8 @@ export function dshCli(execPath: string = process.execPath, platform: NodeJS.Pla
 export class PluginUpdater {
   private info: UpdateInfo = { current: PLUGIN_VERSION, latest: null, status: 'idle' };
   private timer: ReturnType<typeof setInterval> | null = null;
+  private lastCheck = 0;
+  private checking: Promise<void> | null = null;
 
   constructor(private readonly logger: Logger, private readonly fetchFn: typeof fetch = fetch) {}
 
@@ -77,8 +84,21 @@ export class PluginUpdater {
     return this.info;
   }
 
+  /**
+   * 插件页来问的时候调用：超过 STALE_MS 没查过就查一次，并把这次查的结果一起返回。
+   * 正在查就等同一个请求，不叠加；失败也不抛（拿旧结果照样能用）。
+   */
+  async refreshIfStale(): Promise<UpdateInfo> {
+    if (this.info.status === 'updating' || this.info.status === 'done') return this.info;
+    if (Date.now() - this.lastCheck < STALE_MS) return this.info;
+    this.checking ??= this.check().finally(() => { this.checking = null; });
+    await this.checking;
+    return this.info;
+  }
+
   async check(): Promise<void> {
     if (this.info.status === 'updating' || this.info.status === 'done') return;
+    this.lastCheck = Date.now();
     try {
       const res = await this.fetchFn(`${REGISTRY}/${PACKAGE}/latest`, { headers: { accept: 'application/json' } });
       if (!res.ok) return;

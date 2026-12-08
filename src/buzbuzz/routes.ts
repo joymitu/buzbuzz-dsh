@@ -128,7 +128,8 @@ async function handleSettings(req: IncomingMessage, res: ServerResponse, store: 
 async function handleUpdate(req: IncomingMessage, res: ServerResponse, updater: PluginUpdater): Promise<void> {
   if (!trusted(req)) { sendJson(res, 403, { error: 'forbidden' }); return; }
   req.resume();
-  if (req.method === 'GET') { sendJson(res, 200, updater.get()); return; }
+  // 页面来问的时候顺手补一次检查：发了新版最多 5 分钟就能提示（用户 2026-12-08）
+  if (req.method === 'GET') { sendJson(res, 200, await updater.refreshIfStale()); return; }
   if (req.method !== 'POST') { sendJson(res, 405, { error: 'method not allowed' }); return; }
   sendJson(res, 200, await updater.update());
 }
