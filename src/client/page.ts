@@ -324,7 +324,7 @@ function SettingsCard(): ReactNode {
         placeholder: GROUPS_ENABLED ? '和你私信时它是谁、怎么说话……只在私信里用' : '它是谁、怎么跟你说话……',
         onChange: (e: { target: { value: string } }) => patch({ dmPersona: e.target.value }),
       }),
-      h('span', { className: 'bbz-count' }, `${settings.dmPersona.length} / ${PERSONA_MAX}`),
+      h('span', { className: 'bbz-count' }, `${[...settings.dmPersona].length} / ${PERSONA_MAX}`),
       // 用户 2026-12-01：两边都能改、互相同步
       h('span', { className: 'bbz-small' }, '跟 BuzBuzz 网页「机器人管理 → 人设」同步，在哪边改都行'),
     ),
@@ -335,7 +335,7 @@ function SettingsCard(): ReactNode {
         placeholder: '在群聊里它是谁、怎么说话……只在群聊里用',
         onChange: (e: { target: { value: string } }) => patch({ groupPersona: e.target.value }),
       }),
-      h('span', { className: 'bbz-count' }, `${settings.groupPersona.length} / ${PERSONA_MAX}`),
+      h('span', { className: 'bbz-count' }, `${[...settings.groupPersona].length} / ${PERSONA_MAX}`),
     ),
 
     // 一期群聊先不做（GROUPS_ENABLED）

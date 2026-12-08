@@ -168,7 +168,7 @@ export function normalizeSettings(raw: unknown): PluginSettings {
   const groupPersona = str(r.groupPersona) ?? [oldPersona, oldExtra].filter((p) => p !== '').join('\n\n');
   const groupMode: GroupMode = r.groupMode === 'proactive' || r.groupMode === 'mention' ? r.groupMode : DEFAULT_SETTINGS.groupMode;
   const streaming = typeof r.streaming === 'boolean' ? r.streaming : DEFAULT_SETTINGS.streaming;
-  return { dmPersona: dmPersona.slice(0, PERSONA_MAX), groupPersona: groupPersona.slice(0, PERSONA_MAX), groupMode, streaming };
+  return { dmPersona: [...dmPersona].slice(0, PERSONA_MAX).join(''), groupPersona: [...groupPersona].slice(0, PERSONA_MAX).join(''), groupMode, streaming };
 }
 
 /** 按会话类型取人设：私聊用私聊人设（再加导入的聊天记录），群聊用群聊人设，各管各的 */
