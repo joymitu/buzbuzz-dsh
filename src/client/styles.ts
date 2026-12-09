@@ -48,6 +48,15 @@ const CSS = `
   color: var(--dsw-alias-label-primary-foreground, #fff); }
 .bbz-primary:hover { background: var(--dsw-alias-brand-strong, #1453d6); }
 .bbz-danger { color: var(--dsw-alias-danger, #e5484d); }
+.bbz-chat-entry { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+.bbz-chat-url { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 12px;
+  border-radius: var(--dsw-radius-sm, 8px); background: var(--dsw-alias-bg-layer-2, #f5f6f8); }
+.bbz-chat-url label, .bbz-chat-url button { flex: none; }
+.bbz-chat-url input { flex: 1; min-width: 140px; width: 0; border: none; padding: 0; background: transparent;
+  color: var(--dsw-alias-label-secondary, #666); font: inherit; font-size: 12px; }
+.bbz-chat-qr { padding: 12px 0; }
+.bbz-bot-actions { justify-content: flex-start; margin-top: 16px; padding-top: 16px;
+  border-top: 1px solid var(--dsw-alias-border-l2, #e5e5e5); }
 .bbz-bot { display: flex; align-items: center; gap: 12px; }
 .bbz-avatar { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; flex: none;
   background: var(--dsw-alias-bg-layer-3, #f0f0f0); display: flex; align-items: center; justify-content: center;

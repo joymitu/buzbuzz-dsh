@@ -6,8 +6,10 @@
  *   POST /buzbuzz/im-buzbuzz/import        导入聊天记录（设置页解析好的一批，转交 BuzBuzz）
  *   GET|POST /buzbuzz/im-buzbuzz/update    插件有没有新版 / 点「更新」
  */
+import { siteUrl } from './site.ts';
+import { renderQrSvgDataUrl } from '../setup/qr-svg.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { ACTION_PATH, IMPORT_PATH, SETTINGS_PATH, STATE_PATH, UPDATE_PATH, type PluginAction } from '../shared/buzbuzz-protocol.ts';
+import { CHAT_PATH, ACTION_PATH, IMPORT_PATH, SETTINGS_PATH, STATE_PATH, UPDATE_PATH, type PluginAction } from '../shared/buzbuzz-protocol.ts';
 import type { PluginUpdater } from './updater.ts';
 import type { ImportedHistory } from './imported-history.ts';
 import type { PluginController } from './controller.ts';
@@ -29,7 +31,19 @@ const MAX_BODY_BYTES = 32 * 1024;
 const MAX_IMPORT_BYTES = 1024 * 1024;
 
 export function registerRoutes(webServer: WebServerLike, controller: PluginController, store: PluginStore, history?: ImportedHistory, updater?: PluginUpdater, personaSync?: PersonaSync): () => void {
+  const chatUrl = `${siteUrl()}/dm`;
+  let chatQr: Promise<string | undefined> | undefined;
   const disposers = [
+    webServer.register({ kind: 'exact', path: CHAT_PATH, handler: async (req, res) => {
+      if (!trusted(req)) { sendJson(res, 403, { error: 'forbidden' }); return; }
+      if (req.method !== 'GET') { sendJson(res, 405, { error: 'method not allowed' }); return; }
+      req.resume();
+      chatQr ??= renderQrSvgDataUrl(chatUrl).catch(() => {
+        chatQr = undefined;
+        return undefined;
+      });
+      sendJson(res, 200, { url: chatUrl, qr: await chatQr });
+    } }),
     ...(updater ? [webServer.register({ kind: 'exact', path: UPDATE_PATH, handler: (req, res) => handleUpdate(req, res, updater) })] : []),
     ...(history ? [webServer.register({ kind: 'exact', path: IMPORT_PATH, handler: (req, res) => handleImport(req, res, history) })] : []),
     webServer.register({ kind: 'exact', path: STATE_PATH, handler: (req, res) => handleState(req, res, controller) }),

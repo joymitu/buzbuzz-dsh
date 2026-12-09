@@ -5,6 +5,8 @@
  */
 import { createElement as h, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  CHAT_PATH,
+  type ChatEntry,
   ACTION_PATH,
   DEFAULT_SETTINGS,
   PERSONA_MAX,
@@ -211,6 +213,57 @@ function ConnectingCard({ state, run }: {
   );
 }
 
+function ChatEntryCard(): ReactNode {
+  const [entry, setEntry] = useState<ChatEntry | null>(null);
+  const [showQr, setShowQr] = useState(false);
+  const [copyStatus, setCopyStatus] = useState('');
+  const [error, setError] = useState('');
+  const urlRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    let alive = true;
+    void fetch(CHAT_PATH, { cache: 'no-store' }).then(async (res) => {
+      if (!res.ok) throw new Error();
+      const data = await res.json() as ChatEntry;
+      if (alive) setEntry(data);
+    }).catch(() => { if (alive) setError('暂时拿不到网址，请重新打开插件页。'); });
+    return () => { alive = false; };
+  }, []);
+  useEffect(() => {
+    if (!copyStatus) return;
+    const timer = setTimeout(() => setCopyStatus(''), 2500);
+    return () => clearTimeout(timer);
+  }, [copyStatus]);
+  const copy = async (): Promise<void> => {
+    if (!entry) return;
+    try {
+      await navigator.clipboard.writeText(entry.url);
+      setCopyStatus('已复制');
+    } catch {
+      urlRef.current?.focus();
+      urlRef.current?.select();
+      setCopyStatus(document.execCommand('copy') ? '已复制' : '请手动复制网址');
+    }
+  };
+  if (!entry) return h('p', { className: 'bbz-small', style: { marginTop: 12 } }, error || '正在获取 BuzBuzz 网址…');
+  return h('div', { className: 'bbz-chat-entry' },
+    h('div', { className: 'bbz-row', style: { justifyContent: 'flex-start' } },
+      h('a', { className: 'bbz-btn bbz-primary bbz-way-btn', href: entry.url, target: '_blank', rel: 'noreferrer' }, '在电脑上聊天'),
+      h('button', { className: 'bbz-btn bbz-way-btn', onClick: () => setShowQr(!showQr), 'aria-expanded': showQr }, showQr ? '收起二维码' : '在手机上聊天'),
+    ),
+    h('div', { className: 'bbz-chat-url' },
+      h('label', { className: 'bbz-small', htmlFor: 'bbz-chat-url' }, 'BuzBuzz 网址'),
+      h('input', { id: 'bbz-chat-url', ref: urlRef, value: entry.url, readOnly: true, onClick: () => urlRef.current?.select() }),
+      h('button', { className: 'bbz-link', onClick: () => void copy() }, '复制网址'),
+    ),
+    copyStatus ? h('p', { className: 'bbz-small', role: 'status' }, copyStatus) : null,
+    showQr ? h('div', { className: 'bbz-chat-qr bbz-center' },
+      entry.qr ? h('img', { className: 'bbz-qr', src: entry.qr, alt: '打开 BuzBuzz 私信的二维码' })
+        : h('p', { className: 'bbz-small' }, '二维码暂时显示不了，可以复制上方网址。'),
+      h('p', { className: 'bbz-hint' }, '手机扫码，继续聊天'),
+    ) : null,
+  );
+}
+
 function ConnectedCard({ bot, appId, issue, run }: {
   bot: BotProfile | null; appId: string; issue: ReplyIssue | null; run: (a: PluginAction) => Promise<ActionResponse>;
 }): ReactNode {
@@ -223,7 +276,9 @@ function ConnectedCard({ bot, appId, issue, run }: {
       GROUPS_ENABLED
         ? `去 BuzBuzz 的私信里和「${name}」说话；想让它进群，在私信页右上角点「添加到群聊」。`
         : `去 BuzBuzz 的私信里和「${name}」说话。`),
-    h('div', { className: 'bbz-row', style: { justifyContent: 'flex-start', marginTop: 12 } },
+    h('p', { className: 'bbz-small', style: { marginTop: 8 } }, '不小心关掉 BuzBuzz？点下面的按钮，随时回来聊天。'),
+    h(ChatEntryCard),
+    h('div', { className: 'bbz-row bbz-bot-actions' },
       // 用户 2026-12-04：「更换」和「解绑」做的是同一件事，合成「断开连接」；加「新建机器人」。
       // 「刷新状态」同日删掉：页面每 1.5 秒自己刷新，点了没变化，用户看不懂
       h('button', { className: 'bbz-btn', onClick: () => setConfirm('new') }, '新建机器人'),
