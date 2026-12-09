@@ -213,7 +213,42 @@ function ConnectingCard({ state, run }: {
   );
 }
 
-function ChatEntryCard(): ReactNode {
+function ChatEntryCard({ ownerName }: { ownerName?: string | null }): ReactNode {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const openButtonRef = useRef<HTMLButtonElement>(null);
+  const cancelButtonRef = useRef<HTMLButtonElement>(null);
+  const accountHint = ownerName
+    ? `请使用创建者「${ownerName}」的 BuzBuzz 账号登录。`
+    : '请使用扫码连接机器人时的 BuzBuzz 账号登录。';
+  useEffect(() => {
+    if (!confirmOpen) return;
+    cancelButtonRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setConfirmOpen(false);
+      }
+      if (event.key === 'Tab') {
+        const dialog = cancelButtonRef.current?.closest('[role="dialog"]');
+        const controls = dialog?.querySelectorAll<HTMLElement>('button, a[href]');
+        if (!controls?.length) return;
+        const first = controls[0];
+        const last = controls[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      openButtonRef.current?.focus();
+    };
+  }, [confirmOpen]);
   const [entry, setEntry] = useState<ChatEntry | null>(null);
   const [showQr, setShowQr] = useState(false);
   const [copyStatus, setCopyStatus] = useState('');
@@ -247,7 +282,7 @@ function ChatEntryCard(): ReactNode {
   if (!entry) return h('p', { className: 'bbz-small', style: { marginTop: 12 } }, error || '正在获取 BuzBuzz 网址…');
   return h('div', { className: 'bbz-chat-entry' },
     h('div', { className: 'bbz-row', style: { justifyContent: 'flex-start' } },
-      h('a', { className: 'bbz-btn bbz-primary bbz-way-btn', href: entry.url, target: '_blank', rel: 'noreferrer' }, '在电脑上聊天'),
+      h('button', { ref: openButtonRef, className: 'bbz-btn bbz-primary bbz-way-btn', onClick: () => setConfirmOpen(true) }, '在电脑上聊天'),
       h('button', { className: 'bbz-btn bbz-way-btn', onClick: () => setShowQr(!showQr), 'aria-expanded': showQr }, showQr ? '收起二维码' : '在手机上聊天'),
     ),
     h('div', { className: 'bbz-chat-url' },
@@ -260,6 +295,25 @@ function ChatEntryCard(): ReactNode {
       entry.qr ? h('img', { className: 'bbz-qr', src: entry.qr, alt: '打开 BuzBuzz 私信的二维码' })
         : h('p', { className: 'bbz-small' }, '二维码暂时显示不了，可以复制上方网址。'),
       h('p', { className: 'bbz-hint' }, '手机扫码，继续聊天'),
+      h('p', { className: 'bbz-hint' }, accountHint),
+    ) : null,
+    confirmOpen ? h('div', { className: 'bbz-mask', onClick: () => setConfirmOpen(false) },
+      h('div', {
+        className: 'bbz-dialog', role: 'dialog', 'aria-modal': true,
+        'aria-labelledby': 'bbz-chat-account-title', 'aria-describedby': 'bbz-chat-account-body',
+        onClick: (event: { stopPropagation: () => void }) => event.stopPropagation(),
+      },
+        h('p', { id: 'bbz-chat-account-title', className: 'bbz-dialog-title' }, '打开 BuzBuzz'),
+        h('p', { id: 'bbz-chat-account-body', className: 'bbz-dialog-body' },
+          accountHint, h('br'), '如果打开后是其他账号，请退出后切换账号。'),
+        h('div', { className: 'bbz-dialog-actions' },
+          h('button', { ref: cancelButtonRef, className: 'bbz-btn', onClick: () => setConfirmOpen(false) }, '取消'),
+          h('a', {
+            className: 'bbz-btn bbz-primary bbz-way-btn', href: entry.url, target: '_blank', rel: 'noreferrer',
+            onClick: () => setConfirmOpen(false),
+          }, '打开 BuzBuzz'),
+        ),
+      ),
     ) : null,
   );
 }
@@ -277,7 +331,7 @@ function ConnectedCard({ bot, appId, issue, run }: {
         ? `去 BuzBuzz 的私信里和「${name}」说话；想让它进群，在私信页右上角点「添加到群聊」。`
         : `去 BuzBuzz 的私信里和「${name}」说话。`),
     h('p', { className: 'bbz-small', style: { marginTop: 8 } }, '不小心关掉 BuzBuzz？点下面的按钮，随时回来聊天。'),
-    h(ChatEntryCard),
+    h(ChatEntryCard, { ownerName: bot?.ownerName }),
     h('div', { className: 'bbz-row bbz-bot-actions' },
       // 用户 2026-12-04：「更换」和「解绑」做的是同一件事，合成「断开连接」；加「新建机器人」。
       // 「刷新状态」同日删掉：页面每 1.5 秒自己刷新，点了没变化，用户看不懂
