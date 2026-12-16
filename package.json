@@ -1,7 +1,7 @@
 {
   "name": "dsh-buzbuzz",
-  "version": "0.3.16",
-  "description": "在 BuzBuzz 私聊和群聊里养你的 DeepSeek Harness 机器人。 Chat with your DeepSeek Harness bot in BuzBuzz private and group chats.",
+  "version": "0.3.17",
+  "description": "在 BuzBuzz 私信里养大肥鱼。扫码连接本机 DSH，手机和电脑都能聊天、修改人设，创建时可导入旧私信。 Connect a local DeepSeek Harness agent to BuzBuzz by QR code for private messaging and persona settings on mobile and desktop.",
   "type": "module",
   "main": "./lib/index.js",
   "types": "./lib/index.d.ts",
@@ -24,7 +24,9 @@
     "lint": "eslint src/",
     "test": "vitest run",
     "typecheck:client": "tsc -p tsconfig.client.json",
-    "clean": "rm -rf dist lib"
+    "clean": "rm -rf dist lib",
+    "market:index": "node scripts/make-market-index.mjs",
+    "market:test": "node --test scripts/check-market.mjs"
   },
   "keywords": [
     "deepseek-harness",
@@ -56,8 +58,7 @@
       "platform": "web"
     },
     "compatibility": {
-      "dshReleases": {},
-      "note": "已在 DeepSeek Harness 桌面版自带的 dsh web（0.2.x）上验收：扫码连接、私聊、群里 @、断线重连、离线补发、导入原来的聊天记录。"
+      "dshReleases": {}
     }
   },
   "dependencies": {
@@ -118,6 +119,10 @@
     "locale",
     "cordis.patch.yml",
     "LICENSE",
-    "README.md"
-  ]
+    "README.md",
+    "assets/icon.png",
+    "CHANGELOG.md"
+  ],
+  "author": "joymitu",
+  "icon": "./assets/icon.png"
 }

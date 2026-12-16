@@ -1,11 +1,12 @@
 /**
- * 设置页用的三个接口，注册在 DSH 的 webServer 上（Desktop 经 IPC 桥自动带宿主认证）：
+ * 设置页接口，注册在 DSH 的 webServer 上（Desktop 经 IPC 桥自动带宿主认证）：
  *   GET  /buzbuzz/im-buzbuzz/state     插件状态（不含密钥）
  *   POST /buzbuzz/im-buzbuzz/action    刷新二维码 / 手动填写 / 断开 / 更换机器人 / 重试
  *   GET|POST /buzbuzz/im-buzbuzz/settings  人设、群聊方式
  *   POST /buzbuzz/im-buzbuzz/import        导入聊天记录（设置页解析好的一批，转交 BuzBuzz）
  *   GET|POST /buzbuzz/im-buzbuzz/update    插件有没有新版 / 点「更新」
  */
+import { admissionError } from './admission.ts';
 import { siteUrl } from './site.ts';
 import { renderQrSvgDataUrl } from '../setup/qr-svg.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -23,14 +24,26 @@ export interface WebRoute {
 }
 
 export interface WebServerLike {
-  register(route: WebRoute): () => void;
+  register(route: WebRoute & { auth: 'required' }): () => void;
 }
 
 const MAX_BODY_BYTES = 32 * 1024;
 /** 导入一批：设置页按约 400KB 分批，留点余量 */
 const MAX_IMPORT_BYTES = 1024 * 1024;
 
-export function registerRoutes(webServer: WebServerLike, controller: PluginController, store: PluginStore, history?: ImportedHistory, updater?: PluginUpdater, personaSync?: PersonaSync): () => void {
+export function registerRoutes(host: WebServerLike, getConnection: () => unknown, controller: PluginController, store: PluginStore, history?: ImportedHistory, updater?: PluginUpdater, personaSync?: PersonaSync): () => void {
+  const webServer = {
+    register(route: WebRoute) {
+      return host.register({
+        ...route, auth: 'required',
+        handler(req, res, peer?: unknown) {
+          const status = admissionError(req, getConnection, peer);
+          if (status) return sendJson(res, status, { error: 'access denied' });
+          return route.handler(req, res);
+        },
+      });
+    },
+  };
   const chatUrl = `${siteUrl()}/dm`;
   let chatQr: Promise<string | undefined> | undefined;
   const disposers = [

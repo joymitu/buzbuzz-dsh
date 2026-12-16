@@ -119,7 +119,7 @@ export class ImportedHistory {
       if (!token.ok) { this.deps.logger?.warn(`im-buzbuzz: 拉导入的聊天记录失败：${token.error}`); return; }
       const res = await this.fetchFn(`${this.deps.botApiBase}/v2/users/${encodeURIComponent(creds.ownerOpenid)}/imported?limit=${REMEMBER}`, {
         method: 'GET',
-        headers: { 'user-agent': this.deps.userAgent, authorization: `QQBot ${token.token}` },
+        redirect: 'error', headers: { 'user-agent': this.deps.userAgent, authorization: `QQBot ${token.token}` },
       });
       const body = (await res.json().catch(() => null)) as { messages?: unknown } | null;
       if (!res.ok || !body || !Array.isArray(body.messages)) {
@@ -150,7 +150,7 @@ export class ImportedHistory {
       if (!token.ok) return { ok: false, error: token.error };
       const res = await this.fetchFn(`${this.deps.botApiBase}/v2/users/${encodeURIComponent(creds.ownerOpenid)}/import`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'user-agent': this.deps.userAgent, authorization: `QQBot ${token.token}` },
+        redirect: 'error', headers: { 'content-type': 'application/json', 'user-agent': this.deps.userAgent, authorization: `QQBot ${token.token}` },
         body: JSON.stringify({ messages: req.messages }),
       });
       const body = (await res.json().catch(() => null)) as { imported?: number; skipped?: number; message?: string } | null;
@@ -254,7 +254,7 @@ async function getToken(fetchFn: FetchLike, base: string, userAgent: string, cre
   try {
     const res = await fetchFn(`${base}/app/getAppAccessToken`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'user-agent': userAgent },
+      redirect: 'error', headers: { 'content-type': 'application/json', 'user-agent': userAgent },
       body: JSON.stringify({ appId: creds.appId, clientSecret: creds.appSecret }),
     });
     const body = (await res.json().catch(() => null)) as { access_token?: unknown; message?: unknown } | null;

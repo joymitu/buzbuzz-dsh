@@ -21,6 +21,12 @@ beforeEach(() => { home = mkdtempSync(join(tmpdir(), 'dsh-buzbuzz-test-')); });
 afterEach(() => { rmSync(home, { recursive: true, force: true }); });
 
 describe('site', () => {
+  it('拒绝凭据发往无关站点、非 HTTPS 远端或带用户信息的地址', () => {
+    for (const dest of ['https://other.invalid', 'http://buzbuzz.cn', 'https://user@buzbuzz.cn', 'https://buzbuzz.cn/path']) {
+      expect(() => botApiBase({ BUZBUZZ_SITE_URL: dest })).toThrow();
+    }
+    expect(botApiBase({ BUZBUZZ_SITE_URL: 'https://staging.buzbuzz.cn' })).toBe('https://staging.buzbuzz.cn/bot-api');
+  });
   it('默认连正式站，可用 BUZBUZZ_SITE_URL 覆盖', () => {
     expect(botApiBase({})).toBe('https://buzbuzz.cn/bot-api');
     expect(bindApiBase({ BUZBUZZ_SITE_URL: 'http://localhost:8080/' })).toBe('http://localhost:8080/api/bot-bind/tasks');

@@ -29,7 +29,7 @@ export type PollStatus =
   | { status: 'cancelled' }
   | { status: 'expired' };
 
-export type FetchLike = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal }) => Promise<{
+export type FetchLike = (url: string, init?: { redirect?: 'error'; method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal }) => Promise<{
   ok: boolean;
   status: number;
   json(): Promise<unknown>;
@@ -58,7 +58,7 @@ export class BindClient {
   async createTask(signal?: AbortSignal): Promise<BindTask> {
     const res = await this.fetchFn(this.opts.base, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'user-agent': this.opts.userAgent },
+      redirect: 'error', headers: { 'content-type': 'application/json', 'user-agent': this.opts.userAgent },
       body: JSON.stringify({ clientName: this.opts.clientName ?? 'DeepSeek Harness' }),
       signal,
     });
@@ -76,7 +76,7 @@ export class BindClient {
   async poll(task: BindTask, signal?: AbortSignal): Promise<PollStatus> {
     const res = await this.fetchFn(`${this.opts.base}/${encodeURIComponent(task.taskId)}`, {
       method: 'GET',
-      headers: { 'x-poll-key': task.pollKey, 'user-agent': this.opts.userAgent },
+      redirect: 'error', headers: { 'x-poll-key': task.pollKey, 'user-agent': this.opts.userAgent },
       signal,
     });
     const body = await safeJson(res);

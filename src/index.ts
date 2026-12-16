@@ -118,7 +118,7 @@ export function apply(ctx: Context, config: ImQQBotConfig): void {
     renderQr: renderQrSvgDataUrl,
     onHistoryChanged: () => { void history.refresh(); },
     onBotProfile: (profile, fromReady) => { void personaSync.onServer(profile.persona, fromReady); },
-    onQrForTerminal: isDesktopHost()
+    onQrForTerminal: !process.stdout.isTTY || isDesktopHost()
       ? undefined
       : (url) => {
         console.log('[BuzBuzz] 在浏览器里打开下面的链接（或用手机扫 DSH 里的二维码），选好机器人就会自动连接：');
@@ -131,7 +131,7 @@ export function apply(ctx: Context, config: ImQQBotConfig): void {
   c.inject(['webServer'], (scoped) => {
     const webServer = (scoped as unknown as { webServer?: unknown }).webServer as WebServerLike | undefined;
     if (webServer === undefined || typeof webServer.register !== 'function') return;
-    const dispose = registerRoutes(webServer, ctl, store, history, updater, personaSync);
+    const dispose = registerRoutes(webServer, () => ctx.get('connection'), ctl, store, history, updater, personaSync);
     (scoped as ScopedCtx).effect(() => dispose, 'im-buzbuzz.routes');
   });
 

@@ -1,13 +1,7 @@
-标题：Add joymitu/buzbuzz-dsh (identity)
+# Add joymitu/buzbuzz-dsh (identity)
 
-正文：
+Adds the BuzBuzz connector for DeepSeek Harness. Scan a QR code or open the connection page to chat with your own agent in a mobile or desktop browser. The plugin syncs the persona with BuzBuzz. Users can import previous private conversations when creating a bot. The agent and model configuration stay on the user's computer. BuzBuzz stores messages and persona settings. Group chat is disabled.
 
-Adds joymitu/buzbuzz-dsh, a DeepSeek Harness plugin that connects your agent to BuzBuzz (buzbuzz.cn), a Chinese community chat app, as a bot.
-
-- Connect by scanning a QR code on the plugin page (or by entering the bot ID and secret).
-- The bot's owner can chat with it privately; it can be added to community channels, where members @ it or reply to it.
-- Separate group and private personas; replies in a group never post error text.
-- Messages sent while DSH is offline are replayed when it reconnects.
-- Import earlier chat history: if the same DSH previously ran another bot plugin, the owner can import that private-chat text history into BuzBuzz and let the bot continue the conversation. Group history is not imported.
-
-Published on npm as `dsh-buzbuzz`. No tarball needed.
+- npm package [dsh-buzbuzz](https://www.npmjs.com/package/dsh-buzbuzz)
+- [Source and installation](https://github.com/joymitu/buzbuzz-dsh)
+- MIT, based on Tencent Connect's dsh-qqbot.

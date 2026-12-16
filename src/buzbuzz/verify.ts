@@ -12,7 +12,7 @@ export function createVerifier(base: string, userAgent: string, fetchFn?: FetchL
     try {
       res = await doFetch(`${base}/app/getAppAccessToken`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'user-agent': userAgent },
+        redirect: 'error', headers: { 'content-type': 'application/json', 'user-agent': userAgent },
         body: JSON.stringify({ appId, clientSecret: appSecret }),
       });
     } catch (err) {
@@ -41,14 +41,14 @@ export function createOfflineNotifier(base: string, userAgent: string, fetchFn?:
     try {
       const tokenRes = await doFetch(`${base}/app/getAppAccessToken`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'user-agent': userAgent },
+        redirect: 'error', headers: { 'content-type': 'application/json', 'user-agent': userAgent },
         body: JSON.stringify({ appId, clientSecret: appSecret }),
       });
       const body = (await tokenRes.json().catch(() => null)) as { access_token?: unknown } | null;
       if (!tokenRes.ok || typeof body?.access_token !== 'string') return;
       await doFetch(`${base}/v2/bot/offline`, {
         method: 'POST',
-        headers: { 'user-agent': userAgent, authorization: `QQBot ${body.access_token}` },
+        redirect: 'error', headers: { 'user-agent': userAgent, authorization: `QQBot ${body.access_token}` },
       });
     } catch {
       /* 忽略：60 秒后服务器自己会算离线 */

@@ -96,7 +96,7 @@ export class PersonaSync {
     try {
       const tokenRes = await this.fetchFn(`${this.deps.botApiBase}/app/getAppAccessToken`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'user-agent': this.deps.userAgent },
+        redirect: 'error', headers: { 'content-type': 'application/json', 'user-agent': this.deps.userAgent },
         body: JSON.stringify({ appId: creds.appId, clientSecret: creds.appSecret }),
       });
       const tokenBody = (await tokenRes.json().catch(() => null)) as { access_token?: unknown; message?: unknown } | null;
@@ -105,7 +105,7 @@ export class PersonaSync {
       }
       const res = await this.fetchFn(`${this.deps.botApiBase}/v2/bot/persona`, {
         method: 'PUT',
-        headers: { 'content-type': 'application/json', 'user-agent': this.deps.userAgent, authorization: `QQBot ${tokenBody.access_token}` },
+        redirect: 'error', headers: { 'content-type': 'application/json', 'user-agent': this.deps.userAgent, authorization: `QQBot ${tokenBody.access_token}` },
         body: JSON.stringify({ persona }),
       });
       if (!res.ok) {

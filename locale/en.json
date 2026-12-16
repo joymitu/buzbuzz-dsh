@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "BuzBuzz (dsh-buzbuzz)",
-    "description": "Chat with your DeepSeek Harness bot in BuzBuzz private and group chats."
+    "title": "BuzBuzz",
+    "description": "Connect a local DeepSeek Harness agent to BuzBuzz by QR code for private messaging and persona settings on mobile and desktop."
   }
 }
