@@ -112,6 +112,7 @@ export async function bootstrapGateway(
       return {
         update: (text: string) => session.update(toPlainText(text, true)),
         complete: () => session.complete(),
+        cancel: () => session.cancel(),
       };
     },
   };

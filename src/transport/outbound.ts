@@ -67,6 +67,7 @@ class OutboundRouter {
   private readonly buffers = new Map<string, OutboundBuffer>();
   private readonly toolCalls = new Map<string, ToolCallRecord>();
   /** 每会话当前流式 attemptId：LLM 重试会发布新 attempt，用于 reset 与迟到帧过滤 */
+  private readonly lastSequence = new Map<string, number>();
   private readonly streamAttempts = new Map<string, string>();
   /** 每会话本轮已声明的交付文件（deliverables/presented，轮末清空） */
   private readonly presentedFiles = new Map<string, PresentedFileRef[]>();
@@ -105,6 +106,10 @@ class OutboundRouter {
 
   /** 事件分发入口 */
   public route(session: SessionLike, raw: RawSessionEvent): void {
+    if (raw.type === 'assistant/attempt' || (raw.type === 'assistant/message' && raw.data.interrupted === true)) {
+      this.discardDraft(session.header.id);
+      return;
+    }
     const event = parseEvent(raw);
     if (event === undefined) return;
 
@@ -135,7 +140,7 @@ class OutboundRouter {
 
   /** durable assistant/chunk 事件的流式增量（历史格式兼容保留，当前宿主不再生产该事件） */
   private onChunk(sessionId: string, record: SessionRecord, event: ChunkEvent): void {
-    this.appendChunk(sessionId, record, event.text);
+    if (!this.streamAttempts.has(sessionId)) this.appendChunk(sessionId, record, event.text);
   }
 
   /**
@@ -149,7 +154,10 @@ class OutboundRouter {
    * attempt 的尾巴混进新内容。
    */
   public routeStreamFrame(agentId: string, delta: StreamDelta): void {
+    const record = this.manager.findBySessionId(agentId);
+    if (!record) return;
     if (delta.kind === 'attempt-start') {
+      this.lastSequence.delete(agentId);
       this.streamAttempts.set(agentId, delta.attemptId);
       this.buffers.get(agentId)?.reset();
       return;
@@ -158,13 +166,17 @@ class OutboundRouter {
     // text-delta：首帧未见 start 时自愈记录，迟到帧丢弃
     const current = this.streamAttempts.get(agentId);
     if (current === undefined) {
+      this.buffers.get(agentId)?.reset();
       this.streamAttempts.set(agentId, delta.attemptId);
     } else if (current !== delta.attemptId) {
       return;
     }
 
-    const record = this.manager.findBySessionId(agentId);
-    if (record === undefined) return;
+
+    if (delta.sequence !== undefined) {
+      if (delta.sequence <= (this.lastSequence.get(agentId) ?? -1)) return;
+      this.lastSequence.set(agentId, delta.sequence);
+    }
     this.appendChunk(agentId, record, delta.text);
   }
 
@@ -185,24 +197,21 @@ class OutboundRouter {
       && !!record.replyTarget.msgId;
   }
 
-  /** 完整 assistant 消息：有流式 buffer 则 flush，否则直接发送文本块 */
+  private discardDraft(sessionId: string): void {
+    this.buffers.get(sessionId)?.cancel();
+    this.buffers.delete(sessionId);
+  }
+
+  /** 只提交宿主确认的文字。增量帧可能缺失、迟到或重复。 */
   private onMessage(sessionId: string, record: SessionRecord, event: MessageEvent): void {
-    const buffer = this.buffers.get(sessionId);
-    if (buffer !== undefined && buffer.text.trim()) {
-      this.trackText(sessionId, buffer.flush());
-      this.buffers.delete(sessionId);
+    const text = event.content.filter(b => b.type === 'text' && b.text).map(b => b.text).join('\n');
+    if (!text.trim()) {
+      this.discardDraft(sessionId);
       return;
     }
-
-    const textParts: string[] = [];
-    for (const block of event.content) {
-      if (block.type === 'text' && block.text) textParts.push(block.text);
-    }
-    const fullText = textParts.join('\n');
-    if (!fullText.trim()) return;
-
-    this.trackText(sessionId, this.send(record, fullText, 'sendMarkdown'));
+    const buffer = this.buffers.get(sessionId);
     this.buffers.delete(sessionId);
+    this.trackText(sessionId, buffer ? buffer.flush(text) : this.send(record, text, 'sendMarkdown'));
   }
 
   /** 记录每会话最后一笔在途文本任务（自身吞错：错误已由 send/flush 内部记录） */
@@ -260,17 +269,9 @@ class OutboundRouter {
    * 外层轮次失败不撤销已完成的声明（宿主契约），故失败轮的文件仍投递。
    */
   private onTurnEnd(sessionId: string, record: SessionRecord, event: TurnEndEvent): void {
-    const buffer = this.buffers.get(sessionId);
-    // 文本 flush 可等待，保证回复先于交付文件到达用户
-    let flushTask: Promise<void> = Promise.resolve();
-    if (buffer !== undefined) {
-      if (buffer.text.trim()) {
-        flushTask = buffer.flush();
-      } else {
-        buffer.cancel();
-      }
-      this.buffers.delete(sessionId);
-    }
+    // turn/end 可能来自失败、取消或空重试。禁止把剩余预览变成正式私信。
+    this.discardDraft(sessionId);
+    this.lastSequence.delete(sessionId);
     this.streamAttempts.delete(sessionId);
     const files = this.presentedFiles.get(sessionId) ?? [];
     this.presentedFiles.delete(sessionId);
@@ -289,7 +290,7 @@ class OutboundRouter {
       }
     }
     void (async () => {
-      await Promise.all([flushTask, pending]);
+      await pending;
       if (failure !== undefined && !SILENT_TURN_ERROR_CODES.has(failure.code)) {
         if (record.replyTarget.scope === 'group') {
           // 群里不发出错提示（比如没配模型密钥）：机器人就当没接话，原因只记日志，创建者在 DSH 里看

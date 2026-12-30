@@ -383,3 +383,56 @@ describe('dmTurnErrorText', () => {
     expect(dmTurnErrorText('RATE_LIMITED', 'slow down')).toContain('`RATE_LIMITED`: slow down');
   });
 });
+
+describe('私信只提交宿主确认的文字', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const sessionRef = { header: { id: 'sess-qq' } };
+  const message = (text: string, interrupted = false) => ({
+    type: 'assistant/message', data: { interrupted, message: { content: [{ type: 'text', text }] } },
+  });
+
+  it.each(['empty', 'aborted', 'interrupted', 'attempt', 'retry-empty'])('丢弃未确认的草稿 %s', async mode => {
+    const { outbound, session, bot } = setup();
+    outbound.routeStreamFrame('sess-qq', start('a'));
+    outbound.routeStreamFrame('sess-qq', delta('a', '草稿'));
+    await vi.advanceTimersByTimeAsync(210);
+    if (mode === 'retry-empty') outbound.routeStreamFrame('sess-qq', start('b'));
+    if (mode === 'empty' || mode === 'retry-empty') outbound.routeSessionEvent(sessionRef, message(''));
+    if (mode === 'interrupted') outbound.routeSessionEvent(sessionRef, message('半句', true));
+    if (mode === 'attempt') outbound.routeSessionEvent(sessionRef, { type: 'assistant/attempt', data: {} });
+    outbound.routeSessionEvent(sessionRef, { type: 'turn/end', data: { reason: { kind: 'aborted' } } });
+    await vi.runAllTimersAsync();
+    expect(session.complete).not.toHaveBeenCalled();
+    expect(bot.sendMarkdown).not.toHaveBeenCalled();
+  });
+
+  it('同序号仅一次，保留不同序号的相同字，双通道去重且用最终文本校准', async () => {
+    const { outbound, session } = setup();
+    outbound.routeStreamFrame('sess-qq', start('a'));
+    for (const sequence of [0, 0, 1]) {
+      outbound.routeStreamFrame('sess-qq', { kind: 'text-delta', attemptId: 'a', sequence, text: '哈' });
+    }
+    outbound.routeSessionEvent(sessionRef, { type: 'assistant/chunk', data: { chunk: { type: 'text-delta', text: '哈' } } });
+    await vi.advanceTimersByTimeAsync(210);
+    expect(session.update).toHaveBeenLastCalledWith('哈哈');
+    outbound.routeSessionEvent(sessionRef, message('哈哈！'));
+    await vi.runAllTimersAsync();
+    expect(session.update).toHaveBeenLastCalledWith('哈哈！');
+    expect(session.complete).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([true, false])('超长单行按码点分段，旧的4500配置也生效 streaming=%s', async streaming => {
+    const { outbound, session, bot } = setup({ config: createConfig({ streaming }) });
+    const text = '鱼'.repeat(3999) + '🐟'.repeat(4002);
+    outbound.routeStreamFrame('sess-qq', delta('a', '预览'));
+    await vi.advanceTimersByTimeAsync(210);
+    outbound.routeSessionEvent(sessionRef, message(text));
+    await vi.runAllTimersAsync();
+    const parts = vi.mocked(bot.sendMarkdown).mock.calls.map(c => c[1]);
+    expect(parts.map(p => [...p].length)).toEqual([4000, 4000, 1]);
+    expect(parts.join('')).toBe(text);
+    expect(session.complete).not.toHaveBeenCalled();
+  });
+});

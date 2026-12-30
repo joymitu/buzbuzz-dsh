@@ -126,7 +126,7 @@ export const ConfigSchema: Schema<ImQQBotConfig> = Schema.object({
   requireMention: Schema.boolean().default(true).description('群聊是否需要@bot触发'),
   groupPrompt: Schema.string().description('群聊额外system prompt'),
   directPrompt: Schema.string().description('私信额外system prompt'),
-  textChunkLimit: Schema.number().default(4500).description('单条消息最大字符数'),
+  textChunkLimit: Schema.number().default(4000).description('单条消息最大字符数'),
   streaming: Schema.boolean().default(true).description('是否启用流式输出（群聊始终不启用）'),
   sessionIdleTimeout: Schema.number().default(30 * 60 * 1000).description('会话闲置超时(ms)'),
   maxQueue: Schema.number().default(20).description('并发队列最大长度'),

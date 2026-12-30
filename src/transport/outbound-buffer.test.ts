@@ -9,7 +9,7 @@ function createLogger(): Logger {
 }
 
 function createSession(): StreamSessionLike {
-  return { update: vi.fn().mockResolvedValue(undefined), complete: vi.fn().mockResolvedValue(undefined) };
+  return { cancel: vi.fn(), update: vi.fn().mockResolvedValue(undefined), complete: vi.fn().mockResolvedValue(undefined) };
 }
 
 function createBot(openStreamImpl?: () => StreamSessionLike): QQBotSender {
@@ -90,7 +90,8 @@ describe('OutboundBuffer', () => {
     buffer.cancel();
     await vi.runAllTimersAsync();
 
-    expect(session.complete).toHaveBeenCalledTimes(1);
+    expect(session.cancel).toHaveBeenCalledTimes(1);
+    expect(session.complete).not.toHaveBeenCalled();
   });
 
   it('reset 清空累积文本并保留流式会话', async () => {
@@ -112,5 +113,43 @@ describe('OutboundBuffer', () => {
     expect(session.update).toHaveBeenNthCalledWith(2, 'new'); // 全量替换
     expect(session.complete).toHaveBeenCalledTimes(1);
     expect(bot.sendMarkdown).not.toHaveBeenCalled(); // 不降级静态
+  });
+});
+
+describe('最终提交保护', () => {
+  it('超长预览不上传，按确认文本分段且保留换行', async () => {
+    const session = createSession();
+    const bot = createBot(() => session);
+    const buffer = new OutboundBuffer(createRecord(c2cTarget), bot, 4500, createLogger(), true);
+    const long = '长'.repeat(3000) + '\n' + '鱼'.repeat(2500);
+    buffer.append(long);
+    await buffer.flush(long);
+    expect(session.update).not.toHaveBeenCalled();
+    const chunks = vi.mocked(bot.sendMarkdown).mock.calls.map(call => call[1]);
+    expect(chunks.join('')).toBe(long);
+    expect(chunks.every(c => [...c].length <= 4000)).toBe(true);
+  });
+
+  it('最终更新被拒绝时取消旧预览，静态发送确认文本一次', async () => {
+    const session = createSession();
+    vi.mocked(session.update).mockRejectedValue(new Error('update failure'));
+    const bot = createBot(() => session);
+    const buffer = new OutboundBuffer(createRecord(c2cTarget), bot, 4500, createLogger(), true);
+    buffer.append('旧');
+    await buffer.flush('新');
+    expect(session.cancel).toHaveBeenCalledOnce();
+    expect(session.complete).not.toHaveBeenCalled();
+    expect(bot.sendMarkdown).toHaveBeenCalledExactlyOnceWith(c2cTarget, '新');
+  });
+
+  it('DONE 响应丢失时不盲目发送第二份', async () => {
+    const session = createSession();
+    vi.mocked(session.complete).mockRejectedValue(new Error('timeout'));
+    const bot = createBot(() => session);
+    const logger = createLogger();
+    const buffer = new OutboundBuffer(createRecord(c2cTarget), bot, 4500, logger, true);
+    await buffer.flush('已确认');
+    expect(logger.error).toHaveBeenCalledOnce();
+    expect(bot.sendMarkdown).not.toHaveBeenCalled();
   });
 });

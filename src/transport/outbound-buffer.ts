@@ -7,7 +7,7 @@
 import type { InlineKeyboard } from '@tencent-connect/qqbot-nodejs';
 import type { SessionRecord } from '../session/index.ts';
 import type { Logger, ReplyTarget } from '../types.ts';
-import { chunkMarkdownText } from './chunker.ts';
+import { chunkMarkdownText, MESSAGE_LIMIT } from './chunker.ts';
 import { StreamingWriter } from './streaming-writer.ts';
 
 /** 流式输出节流间隔(ms)：连续 chunk 累积后停顿该间隔才推送 */
@@ -17,6 +17,7 @@ const STREAM_THROTTLE_MS = 200;
 export interface StreamSessionLike {
   update(content: string): Promise<unknown>;
   complete(): Promise<unknown>;
+  cancel?(): void;
 }
 
 /** QQ Bot 发送接口 */
@@ -53,7 +54,10 @@ export class OutboundBuffer {
   /** 追加文本增量 */
   public append(text: string): void {
     this.buffer += text;
-    this.writer?.append(text);
+    // 预览只用于展示。超出单条上限后停止上传越来越长的全文，等待最终分段。
+    if (this.writer && (this.buffer.length <= MESSAGE_LIMIT || (this.buffer.length <= MESSAGE_LIMIT * 2 && Array.from(this.buffer).length <= MESSAGE_LIMIT))) {
+      this.writer.append(text);
+    }
   }
 
   /** 获取当前累积文本 */
@@ -68,19 +72,23 @@ export class OutboundBuffer {
   }
 
   /** 发送所有累积文本：流式优先，降级静态 */
-  public async flush(): Promise<void> {
-    if (this.flushing || !this.buffer.trim()) return;
+  public async flush(finalText = this.buffer): Promise<void> {
+    if (this.flushing) return;
+    if (!finalText.trim()) { this.cancel(); return; }
     this.flushing = true;
 
     try {
-      if (this.writer) {
+      const chunks = chunkMarkdownText(finalText, this.limit);
+      if (this.writer && chunks.length === 1 && chunks[0] === finalText) {
+        this.writer.reset();
+        this.writer.append(finalText);
         await this.writer.finish();
         // 流式成功（未降级）→ 直接返回
         if (!this.writer.shouldFallback) return;
       }
 
       // 降级：静态发送（writer 不存在 or 流式失败）
-      const chunks = chunkMarkdownText(this.buffer, this.limit);
+      this.writer?.abort();
       for (const chunk of chunks) {
         await this.bot.sendMarkdown(this.record.replyTarget, chunk);
       }

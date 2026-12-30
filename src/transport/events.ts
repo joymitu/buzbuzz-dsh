@@ -160,7 +160,7 @@ export function extractTurnError(reason: TurnEndReason): { code: string; message
  */
 export type StreamDelta =
   | { kind: 'attempt-start'; attemptId: string }
-  | { kind: 'text-delta'; attemptId: string; text: string };
+  | { kind: 'text-delta'; attemptId: string; text: string; sequence?: number };
 
 /**
  * 解析 `agent/assistant-stream` 的 payload（对齐 @deepseek-ai/dsh-agent 的
@@ -186,7 +186,11 @@ export function parseStreamFrame(raw: unknown): { agentId: string; delta: Stream
   if (type === 'chunk') {
     const chunk = (frame as { chunk?: { type?: unknown; text?: unknown } | null }).chunk;
     if (chunk?.type !== 'text-delta' || typeof chunk.text !== 'string' || !chunk.text) return undefined;
-    return { agentId, delta: { kind: 'text-delta', attemptId, text: chunk.text } };
+    // 帧的 index 在一次生成内递增。chunk.index 是内容块编号，同一块会有许多增量。
+    const { index, revision } = frame as { index?: number; revision?: number };
+    const sequence = Number.isSafeInteger(index) ? index : revision;
+    return { agentId, delta: { kind: 'text-delta', attemptId, text: chunk.text,
+      ...(Number.isSafeInteger(sequence) ? { sequence } : {}) } };
   }
   return undefined;
 }

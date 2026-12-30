@@ -8,7 +8,7 @@ function createLogger(): Logger {
 }
 
 function createSession(): StreamSessionLike {
-  return { update: vi.fn().mockResolvedValue(undefined), complete: vi.fn().mockResolvedValue(undefined) };
+  return { cancel: vi.fn(), update: vi.fn().mockResolvedValue(undefined), complete: vi.fn().mockResolvedValue(undefined) };
 }
 
 function createBot(openStreamImpl?: () => StreamSessionLike): QQBotSender {
@@ -111,7 +111,7 @@ describe('StreamingWriter', () => {
     expect(writer.shouldFallback).toBe(true);
   });
 
-  it('后续 update 失败 → shouldFallback = false（已发送过分片，不降级避免重复）', async () => {
+  it('最后一次 update 失败时禁止提交旧预览', async () => {
     const session: StreamSessionLike = {
       update: vi.fn()
         .mockResolvedValueOnce(undefined)
@@ -127,8 +127,7 @@ describe('StreamingWriter', () => {
 
     writer.append('b');
     await vi.advanceTimersByTimeAsync(200);
-    // 第二次 update 失败，但 sentChunkCount 已 > 0，不降级
-    expect(writer.shouldFallback).toBe(false);
+    expect(writer.shouldFallback).toBe(true);
   });
 
   it('finish 幂等：重复 finish 只 complete 一次', async () => {
@@ -167,7 +166,8 @@ describe('StreamingWriter', () => {
     writer.abort();
     await vi.runAllTimersAsync();
 
-    expect(session.complete).toHaveBeenCalledTimes(1);
+    expect(session.cancel).toHaveBeenCalledTimes(1);
+    expect(session.complete).not.toHaveBeenCalled();
   });
 
   it('reset 清空累积文本，复用已打开会话，新内容全量重写', async () => {
@@ -186,7 +186,7 @@ describe('StreamingWriter', () => {
     expect(writer.text).toBe('attempt-b');
     expect(bot.openStream).toHaveBeenCalledTimes(1); // 流式会话复用，不新开消息
     expect(session.update).toHaveBeenNthCalledWith(2, 'attempt-b'); // 全量替换
-    expect(writer.shouldFallback).toBe(false); // sentChunkCount 保留，不降级
+    expect(writer.shouldFallback).toBe(false);
   });
 
   it('finish 后 reset 不复活 writer', async () => {

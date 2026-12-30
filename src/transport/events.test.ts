@@ -16,7 +16,7 @@ describe('parseStreamFrame', () => {
     expect(parseStreamFrame(payload({
       type: 'chunk', attemptId: 'a1', revision: 1, index: 0, time: 1,
       chunk: { type: 'text-delta', index: 0, text: 'hi' },
-    }))).toEqual({ agentId: 'sess-qq', delta: { kind: 'text-delta', attemptId: 'a1', text: 'hi' } });
+    }))).toEqual({ agentId: 'sess-qq', delta: { kind: 'text-delta', attemptId: 'a1', text: 'hi', sequence: 0 } });
   });
 
   it.each([
